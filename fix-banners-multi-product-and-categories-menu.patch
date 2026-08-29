@@ -1,0 +1,678 @@
+diff --git a/client/src/Pages/SearchPage.jsx b/client/src/Pages/SearchPage.jsx
+index 0db8a8b..16aeed3 100644
+--- a/client/src/Pages/SearchPage.jsx
++++ b/client/src/Pages/SearchPage.jsx
+@@ -25,10 +25,15 @@ const SearchPage = () => {
+   // Initialize search query from URL
+   const queryParams = new URLSearchParams(location.search);
+   const initialQuery = queryParams.get("q") || "";
++  // "ids" is used when arriving from a homepage banner linked to several
++  // products: it pre-filters the results to just that selection, while all
++  // the usual filters below stay fully usable on top of it.
++  const initialIds = queryParams.get("ids") || "";
+ 
+   // State for search parameters
+   const [searchParams, setSearchParams] = useState({
+     q: initialQuery,
++    ids: initialIds,
+     category: "",
+     minPrice: "",
+     maxPrice: "",
+@@ -232,6 +237,7 @@ const SearchPage = () => {
+   const clearFilters = () => {
+     setSearchParams({
+       q: "",
++      ids: "",
+       category: "",
+       minPrice: "",
+       maxPrice: "",
+@@ -479,6 +485,21 @@ const SearchPage = () => {
+           </div>
+         </div>
+ 
++        {searchParams.ids && (
++          <div className="mt-4 flex items-center gap-2 rounded-md bg-indigo-50 border border-indigo-100 px-3 py-2 text-sm text-indigo-700 w-fit">
++            <span>{t("search.selectionFilter", "Showing a selected set of products")}</span>
++            <button
++              type="button"
++              onClick={() =>
++                setSearchParams((prev) => ({ ...prev, ids: "", page: 1 }))
++              }
++              className="text-indigo-400 hover:text-indigo-700"
++              aria-label={t("search.clearSelection", "Clear selection")}>
++              <FaTimes className="h-3.5 w-3.5" />
++            </button>
++          </div>
++        )}
++
+         <div className="pt-6 lg:grid lg:grid-cols-5 lg:gap-x-8">
+           {/* Sidebar Filters */}
+           <div className="hidden lg:block lg:col-span-1">
+diff --git a/client/src/components/Admin/DashHomepage.jsx b/client/src/components/Admin/DashHomepage.jsx
+index e9a125d..8f99816 100644
+--- a/client/src/components/Admin/DashHomepage.jsx
++++ b/client/src/components/Admin/DashHomepage.jsx
+@@ -26,8 +26,11 @@ const SLOT_ORDER = ["main", "left-top", "left-bottom", "right-top", "right-botto
+ 
+ /* ---------------------------------------------------------------------- */
+ /*  Product picker used inside the banner editor modal                     */
++/*  Supports linking a banner to ONE product (click takes the shopper      */
++/*  straight to it) or SEVERAL (click opens the search page pre-filtered   */
++/*  to that exact selection).                                              */
+ /* ---------------------------------------------------------------------- */
+-const ProductPicker = ({ selectedProduct, onSelect }) => {
++const ProductPicker = ({ selectedProducts, onChange }) => {
+   const [query, setQuery] = useState("");
+   const [results, setResults] = useState([]);
+   const [loading, setLoading] = useState(false);
+@@ -54,82 +57,111 @@ const ProductPicker = ({ selectedProduct, onSelect }) => {
+     if (open) search(query);
+   }, [query, open, search]);
+ 
++  const isSelected = (id) => selectedProducts.some((p) => p._id === id);
++
++  const addProduct = (p) => {
++    if (!isSelected(p._id)) onChange([...selectedProducts, p]);
++    setQuery("");
++  };
++
++  const removeProduct = (id) => {
++    onChange(selectedProducts.filter((p) => p._id !== id));
++  };
++
+   return (
+     <div className="relative">
+       <label className="block text-sm font-medium text-gray-700 mb-1">
+-        Produit lié (optionnel)
++        Produit(s) lié(s) (optionnel)
+       </label>
+-      {selectedProduct ? (
+-        <div className="flex items-center justify-between border rounded-lg px-3 py-2 bg-gray-50">
+-          <div className="flex items-center gap-2 min-w-0">
+-            {selectedProduct.images?.[0]?.url && (
+-              <img
+-                src={selectedProduct.images[0].url}
+-                alt=""
+-                className="w-8 h-8 rounded object-cover flex-shrink-0"
+-              />
+-            )}
+-            <span className="text-sm text-gray-800 truncate">
+-              {selectedProduct.name}
+-            </span>
+-          </div>
+-          <button
+-            type="button"
+-            onClick={() => onSelect(null)}
+-            className="text-gray-400 hover:text-red-500 flex-shrink-0"
+-          >
+-            <FiX />
+-          </button>
+-        </div>
+-      ) : (
+-        <div>
+-          <div className="relative">
+-            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+-            <input
+-              type="text"
+-              value={query}
+-              onFocus={() => setOpen(true)}
+-              onChange={(e) => setQuery(e.target.value)}
+-              placeholder="Rechercher un produit..."
+-              className="w-full border rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+-            />
+-          </div>
+-          {open && (
+-            <div className="mt-1 border rounded-lg bg-white shadow-lg max-h-56 overflow-y-auto">
+-              {loading && (
+-                <div className="px-3 py-2 text-sm text-gray-400">
+-                  Recherche...
+-                </div>
+-              )}
+-              {!loading && results.length === 0 && (
+-                <div className="px-3 py-2 text-sm text-gray-400">
+-                  Aucun produit trouvé
+-                </div>
+-              )}
+-              {results.map((p) => (
+-                <button
+-                  type="button"
+-                  key={p._id}
+-                  onClick={() => {
+-                    onSelect(p);
+-                    setOpen(false);
+-                  }}
+-                  className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-50 text-sm"
+-                >
+-                  {p.images?.[0]?.url && (
+-                    <img
+-                      src={p.images[0].url}
+-                      alt=""
+-                      className="w-8 h-8 rounded object-cover"
+-                    />
+-                  )}
+-                  <span className="truncate">{p.name}</span>
+-                </button>
+-              ))}
++
++      {selectedProducts.length > 0 && (
++        <div className="flex flex-col gap-1.5 mb-2">
++          {selectedProducts.map((p) => (
++            <div
++              key={p._id}
++              className="flex items-center justify-between border rounded-lg px-3 py-2 bg-gray-50"
++            >
++              <div className="flex items-center gap-2 min-w-0">
++                {p.images?.[0]?.url && (
++                  <img
++                    src={p.images[0].url}
++                    alt=""
++                    className="w-8 h-8 rounded object-cover flex-shrink-0"
++                  />
++                )}
++                <span className="text-sm text-gray-800 truncate">{p.name}</span>
++              </div>
++              <button
++                type="button"
++                onClick={() => removeProduct(p._id)}
++                className="text-gray-400 hover:text-red-500 flex-shrink-0"
++              >
++                <FiX />
++              </button>
+             </div>
+-          )}
++          ))}
+         </div>
+       )}
++
++      <div>
++        <div className="relative">
++          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
++          <input
++            type="text"
++            value={query}
++            onFocus={() => setOpen(true)}
++            onChange={(e) => setQuery(e.target.value)}
++            placeholder={
++              selectedProducts.length > 0
++                ? "Ajouter un autre produit..."
++                : "Rechercher un produit..."
++            }
++            className="w-full border rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
++          />
++        </div>
++        {open && (
++          <div className="mt-1 border rounded-lg bg-white shadow-lg max-h-56 overflow-y-auto">
++            {loading && (
++              <div className="px-3 py-2 text-sm text-gray-400">
++                Recherche...
++              </div>
++            )}
++            {!loading && results.length === 0 && (
++              <div className="px-3 py-2 text-sm text-gray-400">
++                Aucun produit trouvé
++              </div>
++            )}
++            {results.map((p) => (
++              <button
++                type="button"
++                key={p._id}
++                onClick={() => addProduct(p)}
++                disabled={isSelected(p._id)}
++                className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-50 text-sm disabled:opacity-40 disabled:cursor-not-allowed"
++              >
++                {p.images?.[0]?.url && (
++                  <img
++                    src={p.images[0].url}
++                    alt=""
++                    className="w-8 h-8 rounded object-cover"
++                  />
++                )}
++                <span className="truncate">{p.name}</span>
++                {isSelected(p._id) && (
++                  <FiCheck className="ml-auto text-green-500 flex-shrink-0" />
++                )}
++              </button>
++            ))}
++          </div>
++        )}
++      </div>
++
++      {selectedProducts.length > 1 && (
++        <p className="mt-1.5 text-xs text-gray-500">
++          Plusieurs produits sélectionnés : au clic, la bannière ouvrira les
++          résultats de recherche filtrés sur cette sélection.
++        </p>
++      )}
+     </div>
+   );
+ };
+@@ -140,7 +172,9 @@ const ProductPicker = ({ selectedProduct, onSelect }) => {
+ const BannerEditModal = ({ slot, banner, onClose, onSaved }) => {
+   const [imagePreview, setImagePreview] = useState(banner?.image?.url || "");
+   const [imageFile, setImageFile] = useState(null);
+-  const [product, setProduct] = useState(banner?.product || null);
++  const [products, setProducts] = useState(
++    banner?.products || (banner?.product ? [banner.product] : [])
++  );
+   const [title, setTitle] = useState(banner?.title || "");
+   const [subtitle, setSubtitle] = useState(banner?.subtitle || "");
+   const [isActive, setIsActive] = useState(banner?.isActive !== false);
+@@ -172,7 +206,7 @@ const BannerEditModal = ({ slot, banner, onClose, onSaved }) => {
+           {
+             slot,
+             image,
+-            product: product?._id || null,
++            products: products.map((p) => p._id),
+             title,
+             subtitle,
+             isActive,
+@@ -242,8 +276,8 @@ const BannerEditModal = ({ slot, banner, onClose, onSaved }) => {
+             )}
+           </div>
+ 
+-          {/* Product */}
+-          <ProductPicker selectedProduct={product} onSelect={setProduct} />
++          {/* Product(s) */}
++          <ProductPicker selectedProducts={products} onChange={setProducts} />
+ 
+           {/* Title / subtitle */}
+           <div>
+@@ -310,7 +344,9 @@ const BannerEditModal = ({ slot, banner, onClose, onSaved }) => {
+ const MainSlideEditModal = ({ slide, onClose, onSave }) => {
+   const [imagePreview, setImagePreview] = useState(slide?.image?.url || "");
+   const [imageFile, setImageFile] = useState(null);
+-  const [product, setProduct] = useState(slide?.product || null);
++  const [products, setProducts] = useState(
++    slide?.products || (slide?.product ? [slide.product] : [])
++  );
+   const [title, setTitle] = useState(slide?.title || "");
+   const [subtitle, setSubtitle] = useState(slide?.subtitle || "");
+   const [isActive, setIsActive] = useState(slide?.isActive !== false);
+@@ -346,7 +382,7 @@ const MainSlideEditModal = ({ slide, onClose, onSave }) => {
+       onSave({
+         _id: slide?._id,
+         image,
+-        product: product || null,
++        products,
+         title,
+         subtitle,
+         isActive,
+@@ -475,7 +511,7 @@ const MainCarouselModal = ({ mainBanners, onClose, onSaved }) => {
+       .map((b) => ({
+         _id: b._id,
+         image: b.image || {},
+-        product: b.product || null,
++        products: b.products || [],
+         title: b.title || "",
+         subtitle: b.subtitle || "",
+         isActive: b.isActive !== false,
+@@ -515,7 +551,7 @@ const MainCarouselModal = ({ mainBanners, onClose, onSaved }) => {
+       const payload = {
+         mainBanners: slides.map((s) => ({
+           image: s.image?.url ? s.image : null,
+-          product: s.product?._id || s.product || null,
++          products: (s.products || []).map((p) => p?._id || p),
+           title: s.title,
+           subtitle: s.subtitle,
+           isActive: s.isActive,
+@@ -593,8 +629,10 @@ const MainCarouselModal = ({ mainBanners, onClose, onSaved }) => {
+                   {slide.title || `Diapositive ${index + 1}`}
+                 </p>
+                 <p className="text-xs text-gray-500 truncate">
+-                  {slide.product?.name
+-                    ? `→ ${slide.product.name}`
++                  {slide.products?.length
++                    ? slide.products.length === 1
++                      ? `→ ${slide.products[0].name || slide.products[0]}`
++                      : `→ ${slide.products.length} produits`
+                     : "Aucun produit lié"}
+                   {slide.isActive === false && " · Masquée"}
+                 </p>
+@@ -696,9 +734,12 @@ const BannerSlotTile = ({ slot, banner, big, onClick }) => (
+             Masquée
+           </span>
+         )}
+-        {banner.product?.name && (
++        {banner.products?.length > 0 && (
+           <span className="absolute bottom-1 left-1 right-1 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded truncate">
+-            → {banner.product.name}
++            →{" "}
++            {banner.products.length === 1
++              ? banner.products[0].name
++              : `${banner.products.length} produits`}
+           </span>
+         )}
+       </>
+diff --git a/client/src/components/AllCategories.jsx b/client/src/components/AllCategories.jsx
+index 27e58e6..b7405f7 100644
+--- a/client/src/components/AllCategories.jsx
++++ b/client/src/components/AllCategories.jsx
+@@ -76,59 +76,79 @@ const AllCategories = () => {
+       </button>
+ 
+       {isDropdownOpen && !loading && (
+-        <div className="absolute left-0 top-full mt-1 bg-white shadow-lg rounded-lg w-48 z-50 border border-gray-200 transition-opacity duration-300 ease-in-out">
+-          <ul className="p-2 text-sm">
+-            {categories.map((category, index) => (
+-              <li
+-                key={index}
+-                onMouseEnter={() => setHoveredCategory(index)}
+-                onMouseLeave={() => setHoveredCategory(null)}
+-                className="relative group cursor-pointer">
+-                <button
+-                  onClick={() => handleCategoryClick(category.name)}
+-                  className="block w-full text-left px-3 py-2 hover:bg-gray-100 transition-all">
+-                  {category.name}
+-                </button>
++        <div
++          className="absolute left-0 top-full mt-1 z-50 flex items-start"
++          onMouseLeave={() => setHoveredCategory(null)}
++        >
++          <div className="bg-white shadow-lg rounded-lg w-48 border border-gray-200 max-h-[70vh] overflow-y-auto transition-opacity duration-300 ease-in-out">
++            <ul className="p-2 text-sm">
++              {categories.map((category, index) => (
++                <li key={index} className="cursor-pointer">
++                  <button
++                    onMouseEnter={() => setHoveredCategory(index)}
++                    onClick={() => handleCategoryClick(category.name)}
++                    className={`block w-full text-left px-3 py-2 rounded transition-all ${
++                      hoveredCategory === index
++                        ? "bg-gray-100"
++                        : "hover:bg-gray-100"
++                    }`}>
++                    {category.name}
++                  </button>
++                </li>
++              ))}
++            </ul>
++          </div>
+ 
+-                {hoveredCategory === index && (
+-                  <div className="absolute left-full top-0 w-[750px] bg-white shadow-lg p-5 rounded-lg text-sm border border-gray-200 transition-all duration-300 ease-in-out">
+-                    <div className="grid grid-cols-4 gap-4">
+-                      {category.subcategories.map((group, groupIndex) => (
+-                        <div
+-                          key={groupIndex}
+-                          className="p-4 bg-gray-100 rounded-lg hover:shadow-lg transition-all border border-gray-200">
+-                          <h3
+-                            onClick={() =>
+-                              handleGroupClick(category.name, group.group)
+-                            }
+-                            className="font-semibold text-gray-700 mb-2 border-b pb-1 text-[14px] uppercase tracking-wide cursor-pointer hover:text-blue-900">
+-                            {group.group}
+-                          </h3>
+-                          <ul className="space-y-1">
+-                            {group.items.map((item, itemIndex) => (
+-                              <li key={itemIndex}>
+-                                <button
+-                                  onClick={() =>
+-                                    handleItemClick(
+-                                      category.name,
+-                                      group.group,
+-                                      item
+-                                    )
+-                                  }
+-                                  className="block w-full text-left text-gray-600 hover:text-blue-900 transition-all text-xs cursor-pointer px-2 py-1 rounded hover:bg-blue-200">
+-                                  {item}
+-                                </button>
+-                              </li>
+-                            ))}
+-                          </ul>
+-                        </div>
+-                      ))}
++          {/* Flyout panel: anchored to the whole dropdown box (not to the
++              individual hovered row), so it always opens at the same,
++              predictable spot regardless of which category — including
++              ones near the end of the list — is being hovered. Capped
++              height/width keep it fully on-screen instead of running off
++              the bottom or the right edge of the viewport. */}
++          {hoveredCategory !== null && categories[hoveredCategory] && (
++            <div
++              onMouseEnter={() => setHoveredCategory(hoveredCategory)}
++              className="bg-white shadow-lg p-5 rounded-lg text-sm border border-gray-200 w-[750px] max-w-[min(750px,calc(100vw-14rem))] max-h-[70vh] overflow-y-auto transition-all duration-300 ease-in-out"
++            >
++              <div className="grid grid-cols-4 gap-4">
++                {categories[hoveredCategory].subcategories.map(
++                  (group, groupIndex) => (
++                    <div
++                      key={groupIndex}
++                      className="p-4 bg-gray-100 rounded-lg hover:shadow-lg transition-all border border-gray-200">
++                      <h3
++                        onClick={() =>
++                          handleGroupClick(
++                            categories[hoveredCategory].name,
++                            group.group
++                          )
++                        }
++                        className="font-semibold text-gray-700 mb-2 border-b pb-1 text-[14px] uppercase tracking-wide cursor-pointer hover:text-blue-900">
++                        {group.group}
++                      </h3>
++                      <ul className="space-y-1">
++                        {group.items.map((item, itemIndex) => (
++                          <li key={itemIndex}>
++                            <button
++                              onClick={() =>
++                                handleItemClick(
++                                  categories[hoveredCategory].name,
++                                  group.group,
++                                  item
++                                )
++                              }
++                              className="block w-full text-left text-gray-600 hover:text-blue-900 transition-all text-xs cursor-pointer px-2 py-1 rounded hover:bg-blue-200">
++                              {item}
++                            </button>
++                          </li>
++                        ))}
++                      </ul>
+                     </div>
+-                  </div>
++                  )
+                 )}
+-              </li>
+-            ))}
+-          </ul>
++              </div>
++            </div>
++          )}
+         </div>
+       )}
+     </div>
+diff --git a/client/src/components/Home/HomeBanners.jsx b/client/src/components/Home/HomeBanners.jsx
+index 8dab47c..bdbbc43 100644
+--- a/client/src/components/Home/HomeBanners.jsx
++++ b/client/src/components/Home/HomeBanners.jsx
+@@ -28,6 +28,7 @@ const SLOT_POSITION = {
+ 
+ const BannerTile = ({ banner, big, slot, onClick }) => {
+   const hasImage = !!banner?.image?.url;
++  const hasProducts = !!banner?.products?.length;
+ 
+   return (
+     <button
+@@ -36,9 +37,9 @@ const BannerTile = ({ banner, big, slot, onClick }) => {
+       className={`group relative w-full overflow-hidden rounded-xl bg-gray-100 text-left transition-transform duration-300 ${
+         SLOT_POSITION[slot]
+       } ${big ? "h-[260px] md:h-full md:min-h-[320px]" : "h-[140px] md:h-full"} ${
+-        banner?.product || hasImage ? "cursor-pointer" : "cursor-default"
++        hasProducts || hasImage ? "cursor-pointer" : "cursor-default"
+       }`}
+-      disabled={!banner?.product && !hasImage}
++      disabled={!hasProducts && !hasImage}
+     >
+       {hasImage ? (
+         <img
+@@ -113,7 +114,7 @@ const MainBannerCarousel = ({ slides, onSlideClick }) => {
+     >
+       {slides.map((slide, i) => {
+         const slideHasImage = !!slide?.image?.url;
+-        const clickable = !!slide?.product || slideHasImage;
++        const clickable = !!slide?.products?.length || slideHasImage;
+         return (
+           <button
+             key={slide._id || i}
+@@ -237,9 +238,18 @@ const HomeBanners = () => {
+     return null;
+   }
+ 
++  // A banner (or carousel slide) can be linked to one or several products:
++  //  - exactly one product  -> go straight to that product's page
++  //  - several products     -> open the search page, pre-filtered to that
++  //    exact set of products, so the shopper can still use the usual
++  //    filters (price, rating, category, in-stock) on top of it
+   const handleBannerClick = (banner) => {
+-    if (banner?.product?._id) {
+-      navigate(`/products/${banner.product._id}`);
++    const products = banner?.products || [];
++    if (products.length === 1) {
++      navigate(`/products/${products[0]._id}`);
++    } else if (products.length > 1) {
++      const ids = products.map((p) => p._id).join(",");
++      navigate(`/search?ids=${encodeURIComponent(ids)}`);
+     }
+   };
+ 
+diff --git a/server/controllers/homepageController.js b/server/controllers/homepageController.js
+index 81eba5b..c8beb20 100644
+--- a/server/controllers/homepageController.js
++++ b/server/controllers/homepageController.js
+@@ -36,7 +36,7 @@ exports.getHomepageConfig = async (req, res) => {
+     const config = await getOrCreateConfig();
+     const populated = await HomepageConfig.findById(config._id)
+       .populate({
+-        path: "banners.product",
++        path: "banners.products",
+         select: "name images reference sellers",
+       })
+       .populate({
+@@ -92,7 +92,16 @@ exports.updateBanners = async (req, res) => {
+       // (PUT /api/homepage/main-banners) since it can hold several slides.
+       if (incoming.slot === "main") continue;
+ 
+-      if (incoming.product && !mongoose.isValidObjectId(incoming.product)) {
++      const incomingProducts = Array.isArray(incoming.products)
++        ? incoming.products
++        : incoming.product
++        ? [incoming.product] // backward-compat with the old single-product payload shape
++        : undefined;
++
++      if (
++        incomingProducts &&
++        incomingProducts.some((id) => !mongoose.isValidObjectId(id))
++      ) {
+         return res.status(400).json({
+           success: false,
+           message: `Invalid product id for slot "${incoming.slot}"`,
+@@ -115,7 +124,7 @@ exports.updateBanners = async (req, res) => {
+       const updated = {
+         slot: incoming.slot,
+         image: nextImage,
+-        product: incoming.product ?? null,
++        products: incomingProducts ?? existing?.products ?? [],
+         title: incoming.title ?? existing?.title ?? "",
+         subtitle: incoming.subtitle ?? existing?.subtitle ?? "",
+         isActive: incoming.isActive ?? existing?.isActive ?? true,
+@@ -130,7 +139,7 @@ exports.updateBanners = async (req, res) => {
+ 
+     await config.save();
+     const populated = await HomepageConfig.findById(config._id)
+-      .populate({ path: "banners.product", select: "name images reference sellers" })
++      .populate({ path: "banners.products", select: "name images reference sellers" })
+       .populate({ path: "featuredCategories.category", select: "name subcategories" });
+ 
+     res.status(200).json({ success: true, config: populated });
+@@ -155,7 +164,12 @@ exports.updateMainBanners = async (req, res) => {
+     }
+ 
+     for (const incoming of mainBanners) {
+-      if (incoming?.product && !mongoose.isValidObjectId(incoming.product)) {
++      const incomingProducts = Array.isArray(incoming?.products)
++        ? incoming.products
++        : incoming?.product
++        ? [incoming.product] // backward-compat with the old single-product payload shape
++        : [];
++      if (incomingProducts.some((id) => !mongoose.isValidObjectId(id))) {
+         return res.status(400).json({
+           success: false,
+           message: "Invalid product id in main banners",
+@@ -182,7 +196,7 @@ exports.updateMainBanners = async (req, res) => {
+       slot: "main",
+       order: index,
+       image: b.image || {},
+-      product: b.product || null,
++      products: Array.isArray(b.products) ? b.products : b.product ? [b.product] : [],
+       title: b.title || "",
+       subtitle: b.subtitle || "",
+       isActive: b.isActive ?? true,
+@@ -192,7 +206,7 @@ exports.updateMainBanners = async (req, res) => {
+     await config.save();
+ 
+     const populated = await HomepageConfig.findById(config._id)
+-      .populate({ path: "banners.product", select: "name images reference sellers" })
++      .populate({ path: "banners.products", select: "name images reference sellers" })
+       .populate({ path: "featuredCategories.category", select: "name subcategories" });
+ 
+     res.status(200).json({ success: true, config: populated });
+@@ -243,7 +257,7 @@ exports.updateFeaturedCategories = async (req, res) => {
+ 
+     await config.save();
+     const populated = await HomepageConfig.findById(config._id)
+-      .populate({ path: "banners.product", select: "name images reference sellers" })
++      .populate({ path: "banners.products", select: "name images reference sellers" })
+       .populate({ path: "featuredCategories.category", select: "name subcategories" });
+ 
+     res.status(200).json({ success: true, config: populated });
+diff --git a/server/controllers/productController.js b/server/controllers/productController.js
+index d48d538..7e0b816 100644
+--- a/server/controllers/productController.js
++++ b/server/controllers/productController.js
+@@ -662,6 +662,7 @@ exports.searchProducts = async (req, res) => {
+     const {
+       q = "",
+       category = "",
++      ids = "",
+       minPrice = "",
+       maxPrice = "",
+       rating = "",
+@@ -684,6 +685,18 @@ exports.searchProducts = async (req, res) => {
+       ];
+     }
+ 
++    // Filter down to an explicit list of product ids (used by, e.g., a
++    // homepage banner linked to several products: "show them like a
++    // search" with the usual filters still available on top).
++    if (ids) {
++      const idList = String(ids)
++        .split(",")
++        .map((id) => id.trim())
++        .filter((id) => mongoose.Types.ObjectId.isValid(id))
++        .map((id) => new mongoose.Types.ObjectId(id));
++      query._id = { $in: idList };
++    }
++
+     // Category filter
+     if (category) {
+       query["categoryDetails.category"] = mongoose.Types.ObjectId.isValid(
+diff --git a/server/models/HomepageConfig.js b/server/models/HomepageConfig.js
+index 6e8aa68..7d5d3c6 100644
+--- a/server/models/HomepageConfig.js
++++ b/server/models/HomepageConfig.js
+@@ -30,12 +30,13 @@ const bannerSchema = new mongoose.Schema(
+     // Ignored for the other 4 (single-banner) slots.
+     order: { type: Number, default: 0 },
+     image: { type: imageSchema, default: () => ({}) },
+-    // A banner can optionally link to a product. Clicking it takes the
+-    // shopper straight to that product's page.
+-    product: {
+-      type: mongoose.Schema.Types.ObjectId,
+-      ref: "Product",
+-      default: null,
++    // A banner can optionally link to one or several products. Clicking it
++    // takes the shopper straight to that product's page when there's only
++    // one, or to the search results (pre-filtered to those products, with
++    // the usual filters available) when there are several.
++    products: {
++      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Product" }],
++      default: [],
+     },
+     title: { type: String, default: "" },
+     subtitle: { type: String, default: "" },

@@ -190,7 +190,9 @@ const MainBannerCarousel = ({ slides, onSlideClick }) => {
                 }}
                 aria-label={`Aller à la bannière ${i + 1}`}
                 className={`h-2 rounded-full transition-all ${
-                  i === index ? "w-5 bg-white" : "w-2 bg-white/50 hover:bg-white/80"
+                 i === index 
+                  ? "w-5 bg-[#560DF2]" 
+                  : "w-2 bg-[#560DF2]/50 hover:bg-[#560DF2]/80"
                 }`}
               />
             ))}
