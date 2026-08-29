@@ -19,6 +19,7 @@ import {
   FaClipboardList,
   FaChevronDown,
   FaChevronRight,
+  FaImages,
 } from "react-icons/fa";
 import { useSelector, useDispatch } from "react-redux";
 import axios from "axios";
@@ -30,6 +31,7 @@ import AdminOverview from "../components/Admin/DashOverview";
 import AdminUsers from "../components/Admin/DashUsers";
 import AdminAnalytics from "../components/Admin/DashAnalytics";
 import AdminSettings from "../components/Admin/DashSettings";
+import AdminHomepage from "../components/Admin/DashHomepage";
 
 // Store management sections (what sellers used to manage, now run by the admin)
 import SellerOverview from "../components/Seller/DashOverview";
@@ -59,6 +61,7 @@ const NAV_GROUPS = [
     icon: FaUserShield,
     items: [
       { tab: "admin-users", label: "Users", icon: FaUsers },
+      { tab: "admin-homepage", label: "Homepage", icon: FaImages },
       { tab: "admin-analytics", label: "Platform Analytics", icon: FaChartLine },
       { tab: "admin-settings", label: "Admin Settings", icon: FaCog },
     ],
@@ -128,6 +131,8 @@ const UnifiedDashboard = () => {
       // Admin
       case "admin-users":
         return <AdminUsers />;
+      case "admin-homepage":
+        return <AdminHomepage />;
       case "admin-analytics":
         return <AdminAnalytics />;
       case "admin-settings":

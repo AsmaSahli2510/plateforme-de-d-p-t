@@ -1,0 +1,1523 @@
+diff --git a/client/src/Pages/Home.jsx b/client/src/Pages/Home.jsx
+index 823f15f..87152fb 100644
+--- a/client/src/Pages/Home.jsx
++++ b/client/src/Pages/Home.jsx
+@@ -1,100 +1,20 @@
+-import React, { useRef } from "react";
+-import { Swiper, SwiperSlide } from "swiper/react";
+-import "swiper/css";
+-import "swiper/css/pagination";
+-import "swiper/css/navigation";
+-import { Pagination, Navigation, Autoplay } from "swiper/modules";
+-import { motion } from "framer-motion";
++import React from "react";
+ import {
+-  FaArrowRight,
+   FaFacebook,
+   FaTwitter,
+   FaInstagram,
+   FaLinkedin,
+   FaYoutube,
+ } from "react-icons/fa";
+-import { BsHeadphones } from "react-icons/bs";
+-import { RiGamepadLine } from "react-icons/ri";
+-import { GiSmartphone } from "react-icons/gi";
+ import { useNavigate } from "react-router-dom";
+-import { EffectCreative } from "swiper/modules";
+ import { useTranslation } from "react-i18next";
+-import laptopVideo from "../assets/mixkit-hands-of-a-girl-working-on-a-computer-4938-4k.mp4";
+-import audio from "../assets/mixkit-woman-takes-her-headphones-to-listen-to-music-51134-full-hd.mp4";
+-import smartphone from "../assets/mixkit-black-phone-on-laptop-247-hd-ready.mp4";
+ import FeaturedProducts from "../components/Featuredproducts";
++import HomeBanners from "../components/Home/HomeBanners";
++import HomeCategories from "../components/Home/HomeCategories";
+ 
+ export const Home = () => {
+   const { t } = useTranslation();
+   const navigate = useNavigate();
+-  const videoRefs = useRef([]);
+-
+-  // Map numeric IDs to translation keys for carousel
+-  const idToTranslationKey = {
+-    1: "smartphones",
+-    2: "laptops",
+-    3: "audio",
+-  };
+-
+-  // Map numeric IDs to translation keys for square promotions
+-  const squareIdToTranslationKey = {
+-    1: "gaming",
+-    2: "audio",
+-    3: "mobile",
+-  };
+-
+-  const mainPromotions = [
+-    {
+-      id: 1,
+-      video: smartphone,
+-      bgGradient: "from-indigo-900 to-purple-900",
+-      category: "Phones & Smartwatches",
+-      group: "Smartphones",
+-    },
+-    {
+-      id: 2,
+-      video: laptopVideo,
+-      bgGradient: "from-rose-900 to-amber-900",
+-      category: "Computers & IT",
+-      group: "Laptops",
+-    },
+-    {
+-      id: 3,
+-      video: audio,
+-      bgGradient: "from-emerald-900 to-teal-900",
+-      category: "Photo & Audio",
+-      group: "Audio",
+-    },
+-  ];
+-
+-  const squarePromotions = [
+-    {
+-      id: 1,
+-      image:
+-        "https://images.unsplash.com/photo-1593508512255-86ab42a8e620?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=878&q=80",
+-      bgColor: "bg-gradient-to-br from-purple-600 to-indigo-800",
+-      icon: <RiGamepadLine className="text-4xl text-white" />,
+-      category: "Gaming",
+-    },
+-    {
+-      id: 2,
+-      image:
+-        "https://images.unsplash.com/photo-1546054454-aa26e2b734c7?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=880&q=80",
+-      bgColor: "bg-gradient-to-br from-red-500 to-amber-600",
+-      icon: <BsHeadphones className="text-4xl text-white" />,
+-      category: "Photo & Audio",
+-      group: "Audio",
+-    },
+-    {
+-      id: 3,
+-      image:
+-        "https://images.unsplash.com/photo-1601784551446-20c9e07cdbdb?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=967&q=80",
+-      bgColor: "bg-gradient-to-br from-blue-500 to-cyan-600",
+-      icon: <GiSmartphone className="text-4xl text-white" />,
+-      category: "Phones & Smartwatches",
+-      group: "Smartphones",
+-    },
+-  ];
+ 
+   const handlePromotionClick = (category, group = null) => {
+     const params = new URLSearchParams();
+@@ -105,159 +25,11 @@ export const Home = () => {
+ 
+   return (
+     <div className="bg-gray-50">
+-      {/* Ultra-Creative Carousel Design */}
+-      <section className="relative overflow-hidden mx-auto my-8">
+-        <Swiper
+-          slidesPerView={1}
+-          loop={true}
+-          effect="creative"
+-          creativeEffect={{
+-            prev: {
+-              shadow: true,
+-              translate: ["-20%", 0, -400],
+-              opacity: 0,
+-            },
+-            next: {
+-              shadow: true,
+-              translate: ["20%", 0, -400],
+-              opacity: 0,
+-            },
+-          }}
+-          pagination={{
+-            clickable: true,
+-            bulletClass:
+-              "swiper-pagination-bullet !bg-white/30 !h-1.5 !w-8 !rounded-full",
+-            bulletActiveClass:
+-              "!w-12 !bg-gradient-to-r from-cyan-400 to-blue-500",
+-          }}
+-          navigation={{
+-            nextEl: ".swiper-button-next",
+-            prevEl: ".swiper-button-prev",
+-          }}
+-          autoplay={{ delay: 8000, pauseOnMouseEnter: true }}
+-          modules={[EffectCreative, Pagination, Navigation, Autoplay]}
+-          className="h-[400px]">
+-          {mainPromotions.map((promo, index) => (
+-            <SwiperSlide
+-              key={promo.id}
+-              className="relative cursor-pointer"
+-              onClick={() => handlePromotionClick(promo.category, promo.group)}>
+-              <div className="absolute inset-0 overflow-hidden">
+-                <video
+-                  ref={(el) => (videoRefs.current[index] = el)}
+-                  src={promo.video}
+-                  muted
+-                  loop
+-                  autoPlay
+-                  playsInline
+-                  className="absolute inset-0 w-full h-full object-cover"
+-                />
+-                <div
+-                  className={`absolute inset-0 bg-gradient-to-b ${promo.bgGradient} opacity-80`}></div>
+-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent"></div>
+-              </div>
+-              <div className="relative h-full flex flex-col justify-end pb-24 px-8 md:px-16 lg:px-24 z-10">
+-                <div className="max-w-4xl">
+-                  <motion.div
+-                    initial={{ opacity: 0, y: 20 }}
+-                    animate={{ opacity: 1, y: 0 }}
+-                    transition={{ duration: 0.6, delay: 0.2 }}
+-                    className="inline-block mb-6 px-4 py-2 bg-white text-gray-900 text-sm font-bold rounded-full shadow-lg">
+-                    {t(
+-                      `home.carousel.${idToTranslationKey[promo.id]}.badgeText`
+-                    )}
+-                  </motion.div>
+-                  <motion.h2
+-                    className="text-5xl md:text-7xl font-bold text-white mb-6 leading-tight"
+-                    initial={{ opacity: 0, y: 20 }}
+-                    animate={{ opacity: 1, y: 0 }}
+-                    transition={{ duration: 0.6, delay: 0.4 }}>
+-                    {t(`home.carousel.${idToTranslationKey[promo.id]}.title`)}
+-                  </motion.h2>
+-                  <motion.p
+-                    className="text-xl md:text-2xl text-white/90 mb-8 max-w-2xl"
+-                    initial={{ opacity: 0, y: 20 }}
+-                    animate={{ opacity: 1, y: 0 }}
+-                    transition={{ duration: 0.6, delay: 0.6 }}>
+-                    {t(
+-                      `home.carousel.${idToTranslationKey[promo.id]}.subtitle`
+-                    )}
+-                  </motion.p>
+-                  <motion.div
+-                    className="flex flex-wrap gap-4"
+-                    initial={{ opacity: 0, y: 20 }}
+-                    animate={{ opacity: 1, y: 0 }}
+-                    transition={{ duration: 0.6, delay: 0.8 }}>
+-                    <button className="px-8 py-4 bg-white text-gray-900 font-bold rounded-lg hover:bg-gray-100 transition-all duration-300 flex items-center shadow-lg">
+-                      {t(
+-                        `home.carousel.${
+-                          idToTranslationKey[promo.id]
+-                        }.buttonText`
+-                      )}{" "}
+-                      <FaArrowRight className="ml-3" />
+-                    </button>
+-                  </motion.div>
+-                </div>
+-              </div>
+-            </SwiperSlide>
+-          ))}
+-          <div className="swiper-button-next !text-white !w-16 !h-16 !right-8 after:!text-2xl after:!font-thin hover:!bg-white/10 !transition-all !duration-300 !rounded-full !backdrop-blur-lg !border !border-white/20"></div>
+-          <div className="swiper-button-prev !text-white !w-16 !h-16 !left-8 after:!text-2xl after:!font-thin hover:!bg-white/10 !transition-all !duration-300 !rounded-full !backdrop-blur-lg !border !border-white/20"></div>
+-        </Swiper>
+-      </section>
++      {/* 5-slot promotional banner grid (admin-managed via Dashboard > Homepage) */}
++      <HomeBanners />
+ 
+-      {/* Square Promotional Banners */}
+-      <section className="container mx-auto px-4 py-12">
+-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+-          {squarePromotions.map((promo) => (
+-            <motion.div
+-              key={promo.id}
+-              className={`relative h-96 rounded-2xl overflow-hidden shadow-xl ${promo.bgColor}`}
+-              whileHover={{ scale: 1.02 }}
+-              onClick={() => handlePromotionClick(promo.category, promo.group)}>
+-              <img
+-                src={promo.image}
+-                alt={t(
+-                  `home.squarePromotions.${
+-                    squareIdToTranslationKey[promo.id]
+-                  }.title`
+-                )}
+-                className="absolute inset-0 w-full h-full object-cover mix-blend-overlay opacity-70"
+-              />
+-              <div className="absolute inset-0 p-8 flex flex-col justify-between">
+-                <div>
+-                  <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mb-4">
+-                    {promo.icon}
+-                  </div>
+-                  <h3 className="text-2xl font-bold text-white mb-2">
+-                    {t(
+-                      `home.squarePromotions.${
+-                        squareIdToTranslationKey[promo.id]
+-                      }.title`
+-                    )}
+-                  </h3>
+-                  <p className="text-white/90">
+-                    {t(
+-                      `home.squarePromotions.${
+-                        squareIdToTranslationKey[promo.id]
+-                      }.subtitle`
+-                    )}
+-                  </p>
+-                </div>
+-                <button className="px-6 py-2 bg-white text-gray-900 font-semibold rounded-full hover:bg-gray-100 transition-all duration-300 w-fit">
+-                  {t(
+-                    `home.squarePromotions.${
+-                      squareIdToTranslationKey[promo.id]
+-                    }.buttonText`
+-                  )}
+-                </button>
+-              </div>
+-              <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-white/10"></div>
+-              <div className="absolute -bottom-8 -left-8 w-24 h-24 rounded-full bg-white/10"></div>
+-            </motion.div>
+-          ))}
+-        </div>
+-      </section>
++      {/* "Achetez par catégorie" row (admin-managed via Dashboard > Homepage) */}
++      <HomeCategories />
+ 
+       {/* Featured Products and Flash Sale */}
+       <FeaturedProducts />
+diff --git a/client/src/Pages/UnifiedDashboard.jsx b/client/src/Pages/UnifiedDashboard.jsx
+index 493e154..be06a52 100644
+--- a/client/src/Pages/UnifiedDashboard.jsx
++++ b/client/src/Pages/UnifiedDashboard.jsx
+@@ -19,6 +19,7 @@ import {
+   FaClipboardList,
+   FaChevronDown,
+   FaChevronRight,
++  FaImages,
+ } from "react-icons/fa";
+ import { useSelector, useDispatch } from "react-redux";
+ import axios from "axios";
+@@ -30,6 +31,7 @@ import AdminOverview from "../components/Admin/DashOverview";
+ import AdminUsers from "../components/Admin/DashUsers";
+ import AdminAnalytics from "../components/Admin/DashAnalytics";
+ import AdminSettings from "../components/Admin/DashSettings";
++import AdminHomepage from "../components/Admin/DashHomepage";
+ 
+ // Store management sections (what sellers used to manage, now run by the admin)
+ import SellerOverview from "../components/Seller/DashOverview";
+@@ -59,6 +61,7 @@ const NAV_GROUPS = [
+     icon: FaUserShield,
+     items: [
+       { tab: "admin-users", label: "Users", icon: FaUsers },
++      { tab: "admin-homepage", label: "Homepage", icon: FaImages },
+       { tab: "admin-analytics", label: "Platform Analytics", icon: FaChartLine },
+       { tab: "admin-settings", label: "Admin Settings", icon: FaCog },
+     ],
+@@ -128,6 +131,8 @@ const UnifiedDashboard = () => {
+       // Admin
+       case "admin-users":
+         return <AdminUsers />;
++      case "admin-homepage":
++        return <AdminHomepage />;
+       case "admin-analytics":
+         return <AdminAnalytics />;
+       case "admin-settings":
+diff --git a/client/src/components/Admin/DashHomepage.jsx b/client/src/components/Admin/DashHomepage.jsx
+new file mode 100644
+index 0000000..d111298
+--- /dev/null
++++ b/client/src/components/Admin/DashHomepage.jsx
+@@ -0,0 +1,653 @@
++import React, { useEffect, useState, useCallback } from "react";
++import axios from "axios";
++import debounce from "lodash.debounce";
++import {
++  FiUpload,
++  FiX,
++  FiSearch,
++  FiCheck,
++  FiTrash2,
++  FiArrowUp,
++  FiArrowDown,
++} from "react-icons/fi";
++import { toast } from "react-toastify";
++
++const API = "http://localhost:8000/api";
++
++const SLOT_LABELS = {
++  main: "Grande affiche principale",
++  "left-top": "Petite affiche 1 (gauche haut)",
++  "left-bottom": "Petite affiche 2 (gauche bas)",
++  "right-top": "Petite affiche 3 (droite haut)",
++  "right-bottom": "Petite affiche 4 (droite bas)",
++};
++
++const SLOT_ORDER = ["main", "left-top", "left-bottom", "right-top", "right-bottom"];
++
++/* ---------------------------------------------------------------------- */
++/*  Product picker used inside the banner editor modal                     */
++/* ---------------------------------------------------------------------- */
++const ProductPicker = ({ selectedProduct, onSelect }) => {
++  const [query, setQuery] = useState("");
++  const [results, setResults] = useState([]);
++  const [loading, setLoading] = useState(false);
++  const [open, setOpen] = useState(false);
++
++  const search = useCallback(
++    debounce(async (q) => {
++      setLoading(true);
++      try {
++        const res = await axios.get(`${API}/products/search`, {
++          params: { q, limit: 8 },
++        });
++        setResults(res.data.products || []);
++      } catch (err) {
++        console.error("Product search error:", err);
++      } finally {
++        setLoading(false);
++      }
++    }, 400),
++    []
++  );
++
++  useEffect(() => {
++    if (open) search(query);
++  }, [query, open, search]);
++
++  return (
++    <div className="relative">
++      <label className="block text-sm font-medium text-gray-700 mb-1">
++        Produit lié (optionnel)
++      </label>
++      {selectedProduct ? (
++        <div className="flex items-center justify-between border rounded-lg px-3 py-2 bg-gray-50">
++          <div className="flex items-center gap-2 min-w-0">
++            {selectedProduct.images?.[0]?.url && (
++              <img
++                src={selectedProduct.images[0].url}
++                alt=""
++                className="w-8 h-8 rounded object-cover flex-shrink-0"
++              />
++            )}
++            <span className="text-sm text-gray-800 truncate">
++              {selectedProduct.name}
++            </span>
++          </div>
++          <button
++            type="button"
++            onClick={() => onSelect(null)}
++            className="text-gray-400 hover:text-red-500 flex-shrink-0"
++          >
++            <FiX />
++          </button>
++        </div>
++      ) : (
++        <div>
++          <div className="relative">
++            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
++            <input
++              type="text"
++              value={query}
++              onFocus={() => setOpen(true)}
++              onChange={(e) => setQuery(e.target.value)}
++              placeholder="Rechercher un produit..."
++              className="w-full border rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
++            />
++          </div>
++          {open && (
++            <div className="mt-1 border rounded-lg bg-white shadow-lg max-h-56 overflow-y-auto">
++              {loading && (
++                <div className="px-3 py-2 text-sm text-gray-400">
++                  Recherche...
++                </div>
++              )}
++              {!loading && results.length === 0 && (
++                <div className="px-3 py-2 text-sm text-gray-400">
++                  Aucun produit trouvé
++                </div>
++              )}
++              {results.map((p) => (
++                <button
++                  type="button"
++                  key={p._id}
++                  onClick={() => {
++                    onSelect(p);
++                    setOpen(false);
++                  }}
++                  className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-50 text-sm"
++                >
++                  {p.images?.[0]?.url && (
++                    <img
++                      src={p.images[0].url}
++                      alt=""
++                      className="w-8 h-8 rounded object-cover"
++                    />
++                  )}
++                  <span className="truncate">{p.name}</span>
++                </button>
++              ))}
++            </div>
++          )}
++        </div>
++      )}
++    </div>
++  );
++};
++
++/* ---------------------------------------------------------------------- */
++/*  Banner edit modal                                                      */
++/* ---------------------------------------------------------------------- */
++const BannerEditModal = ({ slot, banner, onClose, onSaved }) => {
++  const [imagePreview, setImagePreview] = useState(banner?.image?.url || "");
++  const [imageFile, setImageFile] = useState(null);
++  const [product, setProduct] = useState(banner?.product || null);
++  const [title, setTitle] = useState(banner?.title || "");
++  const [subtitle, setSubtitle] = useState(banner?.subtitle || "");
++  const [isActive, setIsActive] = useState(banner?.isActive !== false);
++  const [saving, setSaving] = useState(false);
++
++  const handleFileChange = (e) => {
++    const file = e.target.files?.[0];
++    if (!file) return;
++    setImageFile(file);
++    setImagePreview(URL.createObjectURL(file));
++  };
++
++  const handleSave = async () => {
++    setSaving(true);
++    try {
++      let image = banner?.image?.url ? banner.image : null;
++
++      if (imageFile) {
++        const formData = new FormData();
++        formData.append("image", imageFile);
++        const uploadRes = await axios.post(`${API}/homepage/upload-image`, formData, {
++          headers: { "Content-Type": "multipart/form-data" },
++        });
++        image = uploadRes.data.image;
++      }
++
++      const payload = {
++        banners: [
++          {
++            slot,
++            image,
++            product: product?._id || null,
++            title,
++            subtitle,
++            isActive,
++          },
++        ],
++      };
++
++      const res = await axios.put(`${API}/homepage/banners`, payload);
++      toast.success("Bannière mise à jour");
++      onSaved(res.data.config);
++      onClose();
++    } catch (err) {
++      console.error("Error saving banner:", err);
++      toast.error(err.response?.data?.message || "Échec de la mise à jour");
++    } finally {
++      setSaving(false);
++    }
++  };
++
++  const handleRemoveImage = () => {
++    setImageFile(null);
++    setImagePreview("");
++  };
++
++  return (
++    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
++      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
++        <div className="flex items-center justify-between mb-4">
++          <h3 className="text-lg font-bold text-gray-800">
++            {SLOT_LABELS[slot]}
++          </h3>
++          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
++            <FiX size={20} />
++          </button>
++        </div>
++
++        <div className="space-y-4">
++          {/* Image */}
++          <div>
++            <label className="block text-sm font-medium text-gray-700 mb-1">Image</label>
++            {imagePreview ? (
++              <div className="relative">
++                <img
++                  src={imagePreview}
++                  alt="Banner preview"
++                  className="w-full h-40 object-cover rounded-lg border"
++                />
++                <button
++                  type="button"
++                  onClick={handleRemoveImage}
++                  className="absolute top-2 right-2 bg-white/90 rounded-full p-1.5 text-red-500 hover:bg-white shadow"
++                >
++                  <FiTrash2 size={14} />
++                </button>
++              </div>
++            ) : (
++              <label className="flex flex-col items-center justify-center h-40 border-2 border-dashed rounded-lg cursor-pointer hover:border-blue-400 text-gray-400">
++                <FiUpload size={24} />
++                <span className="text-sm mt-2">Choisir une image</span>
++                <input
++                  type="file"
++                  accept="image/*"
++                  className="hidden"
++                  onChange={handleFileChange}
++                />
++              </label>
++            )}
++          </div>
++
++          {/* Product */}
++          <ProductPicker selectedProduct={product} onSelect={setProduct} />
++
++          {/* Title / subtitle */}
++          <div>
++            <label className="block text-sm font-medium text-gray-700 mb-1">
++              Titre (optionnel)
++            </label>
++            <input
++              type="text"
++              value={title}
++              onChange={(e) => setTitle(e.target.value)}
++              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
++            />
++          </div>
++          <div>
++            <label className="block text-sm font-medium text-gray-700 mb-1">
++              Sous-titre (optionnel)
++            </label>
++            <input
++              type="text"
++              value={subtitle}
++              onChange={(e) => setSubtitle(e.target.value)}
++              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
++            />
++          </div>
++
++          <label className="flex items-center gap-2 text-sm text-gray-700">
++            <input
++              type="checkbox"
++              checked={isActive}
++              onChange={(e) => setIsActive(e.target.checked)}
++              className="rounded"
++            />
++            Afficher cette bannière sur la page d'accueil
++          </label>
++        </div>
++
++        <div className="flex justify-end gap-2 mt-6">
++          <button
++            onClick={onClose}
++            className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50"
++          >
++            Annuler
++          </button>
++          <button
++            onClick={handleSave}
++            disabled={saving}
++            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1"
++          >
++            {saving ? "Enregistrement..." : (
++              <>
++                <FiCheck /> Enregistrer
++              </>
++            )}
++          </button>
++        </div>
++      </div>
++    </div>
++  );
++};
++
++/* ---------------------------------------------------------------------- */
++/*  Banner slot tile (in the admin grid preview)                           */
++/* ---------------------------------------------------------------------- */
++const BannerSlotTile = ({ slot, banner, big, onClick }) => (
++  <button
++    type="button"
++    onClick={onClick}
++    className={`relative w-full overflow-hidden rounded-lg border-2 border-dashed transition-colors text-left ${
++      big ? "h-full min-h-[220px]" : "h-[105px]"
++    } ${
++      banner?.image?.url
++        ? "border-transparent"
++        : "border-gray-300 hover:border-blue-400 bg-gray-50"
++    }`}
++  >
++    {banner?.image?.url ? (
++      <>
++        <img
++          src={banner.image.url}
++          alt=""
++          className="absolute inset-0 w-full h-full object-cover"
++        />
++        <div className="absolute inset-0 bg-black/30 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center">
++          <span className="text-white text-xs font-medium bg-black/60 px-2 py-1 rounded">
++            Modifier
++          </span>
++        </div>
++        {banner.isActive === false && (
++          <span className="absolute top-1 left-1 bg-gray-800/80 text-white text-[10px] px-1.5 py-0.5 rounded">
++            Masquée
++          </span>
++        )}
++        {banner.product?.name && (
++          <span className="absolute bottom-1 left-1 right-1 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded truncate">
++            → {banner.product.name}
++          </span>
++        )}
++      </>
++    ) : (
++      <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-gray-400 p-2 text-center">
++        <FiUpload />
++        <span className="text-[11px]">{SLOT_LABELS[slot]}</span>
++      </div>
++    )}
++  </button>
++);
++
++/* ---------------------------------------------------------------------- */
++/*  Featured categories editor                                             */
++/* ---------------------------------------------------------------------- */
++const FeaturedCategoriesEditor = ({ featuredCategories, onSaved }) => {
++  const [allCategories, setAllCategories] = useState([]);
++  const [selected, setSelected] = useState([]); // [{ category, image, order }]
++  const [saving, setSaving] = useState(false);
++  const [uploadingFor, setUploadingFor] = useState(null);
++
++  useEffect(() => {
++    axios
++      .get(`${API}/categories`)
++      .then((res) => setAllCategories(res.data.categories || res.data || []))
++      .catch((err) => console.error("Error fetching categories:", err));
++  }, []);
++
++  useEffect(() => {
++    setSelected(
++      (featuredCategories || [])
++        .filter((fc) => fc.category)
++        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
++        .map((fc) => ({
++          categoryId: fc.category._id,
++          name: fc.category.name,
++          image: fc.image || {},
++        }))
++    );
++  }, [featuredCategories]);
++
++  const isSelected = (id) => selected.some((s) => s.categoryId === id);
++
++  const toggleCategory = (cat) => {
++    if (isSelected(cat._id)) {
++      setSelected((prev) => prev.filter((s) => s.categoryId !== cat._id));
++    } else {
++      setSelected((prev) => [...prev, { categoryId: cat._id, name: cat.name, image: {} }]);
++    }
++  };
++
++  const moveItem = (index, direction) => {
++    setSelected((prev) => {
++      const next = [...prev];
++      const target = index + direction;
++      if (target < 0 || target >= next.length) return prev;
++      [next[index], next[target]] = [next[target], next[index]];
++      return next;
++    });
++  };
++
++  const handleImageUpload = async (categoryId, file) => {
++    setUploadingFor(categoryId);
++    try {
++      const formData = new FormData();
++      formData.append("image", file);
++      const res = await axios.post(`${API}/homepage/upload-image`, formData, {
++        headers: { "Content-Type": "multipart/form-data" },
++      });
++      setSelected((prev) =>
++        prev.map((s) =>
++          s.categoryId === categoryId ? { ...s, image: res.data.image } : s
++        )
++      );
++    } catch (err) {
++      console.error("Error uploading category image:", err);
++      toast.error("Échec de l'envoi de l'image");
++    } finally {
++      setUploadingFor(null);
++    }
++  };
++
++  const handleSave = async () => {
++    setSaving(true);
++    try {
++      const payload = {
++        featuredCategories: selected.map((s, index) => ({
++          category: s.categoryId,
++          image: s.image?.url ? s.image : null,
++          order: index,
++        })),
++      };
++      const res = await axios.put(`${API}/homepage/featured-categories`, payload);
++      toast.success("Catégories mises à jour");
++      onSaved(res.data.config);
++    } catch (err) {
++      console.error("Error saving featured categories:", err);
++      toast.error(err.response?.data?.message || "Échec de la mise à jour");
++    } finally {
++      setSaving(false);
++    }
++  };
++
++  return (
++    <div className="bg-white rounded-xl shadow-sm p-6">
++      <div className="flex items-center justify-between mb-4">
++        <div>
++          <h3 className="text-lg font-bold text-gray-800">Achetez par catégorie</h3>
++          <p className="text-sm text-gray-500">
++            Choisissez les catégories affichées sur la page d'accueil, dans l'ordre voulu.
++          </p>
++        </div>
++        <button
++          onClick={handleSave}
++          disabled={saving}
++          className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
++        >
++          {saving ? "Enregistrement..." : "Enregistrer"}
++        </button>
++      </div>
++
++      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
++        {/* All categories checklist */}
++        <div>
++          <h4 className="text-sm font-semibold text-gray-600 mb-2">Toutes les catégories</h4>
++          <div className="border rounded-lg divide-y max-h-80 overflow-y-auto">
++            {allCategories.map((cat) => (
++              <label
++                key={cat._id}
++                className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 cursor-pointer text-sm"
++              >
++                <input
++                  type="checkbox"
++                  checked={isSelected(cat._id)}
++                  onChange={() => toggleCategory(cat)}
++                  className="rounded"
++                />
++                {cat.name}
++              </label>
++            ))}
++            {allCategories.length === 0 && (
++              <p className="px-3 py-2 text-sm text-gray-400">Aucune catégorie</p>
++            )}
++          </div>
++        </div>
++
++        {/* Selected categories, ordered, with image upload */}
++        <div>
++          <h4 className="text-sm font-semibold text-gray-600 mb-2">
++            Sélectionnées (ordre d'affichage)
++          </h4>
++          <div className="border rounded-lg divide-y max-h-80 overflow-y-auto">
++            {selected.map((s, index) => (
++              <div key={s.categoryId} className="flex items-center gap-3 px-3 py-2 text-sm">
++                <div className="flex flex-col">
++                  <button
++                    type="button"
++                    onClick={() => moveItem(index, -1)}
++                    disabled={index === 0}
++                    className="text-gray-400 hover:text-gray-700 disabled:opacity-30"
++                  >
++                    <FiArrowUp size={12} />
++                  </button>
++                  <button
++                    type="button"
++                    onClick={() => moveItem(index, 1)}
++                    disabled={index === selected.length - 1}
++                    className="text-gray-400 hover:text-gray-700 disabled:opacity-30"
++                  >
++                    <FiArrowDown size={12} />
++                  </button>
++                </div>
++
++                <label className="w-10 h-10 rounded-lg border overflow-hidden bg-gray-100 flex-shrink-0 cursor-pointer flex items-center justify-center relative">
++                  {uploadingFor === s.categoryId ? (
++                    <span className="text-[9px] text-gray-400">...</span>
++                  ) : s.image?.url ? (
++                    <img src={s.image.url} alt="" className="w-full h-full object-cover" />
++                  ) : (
++                    <FiUpload size={14} className="text-gray-400" />
++                  )}
++                  <input
++                    type="file"
++                    accept="image/*"
++                    className="hidden"
++                    onChange={(e) => {
++                      const file = e.target.files?.[0];
++                      if (file) handleImageUpload(s.categoryId, file);
++                    }}
++                  />
++                </label>
++
++                <span className="flex-1 truncate">{s.name}</span>
++
++                <button
++                  type="button"
++                  onClick={() => toggleCategory({ _id: s.categoryId })}
++                  className="text-gray-400 hover:text-red-500"
++                >
++                  <FiX size={16} />
++                </button>
++              </div>
++            ))}
++            {selected.length === 0 && (
++              <p className="px-3 py-2 text-sm text-gray-400">
++                Aucune catégorie sélectionnée
++              </p>
++            )}
++          </div>
++        </div>
++      </div>
++    </div>
++  );
++};
++
++/* ---------------------------------------------------------------------- */
++/*  Main component                                                         */
++/* ---------------------------------------------------------------------- */
++const DashHomepage = () => {
++  const [config, setConfig] = useState(null);
++  const [loading, setLoading] = useState(true);
++  const [editingSlot, setEditingSlot] = useState(null);
++
++  const fetchConfig = async () => {
++    setLoading(true);
++    try {
++      const res = await axios.get(`${API}/homepage`);
++      setConfig(res.data.config);
++    } catch (err) {
++      console.error("Error fetching homepage config:", err);
++      toast.error("Échec du chargement de la configuration");
++    } finally {
++      setLoading(false);
++    }
++  };
++
++  useEffect(() => {
++    fetchConfig();
++  }, []);
++
++  if (loading) {
++    return <div className="p-6 text-gray-500">Chargement...</div>;
++  }
++
++  const bySlot = Object.fromEntries((config?.banners || []).map((b) => [b.slot, b]));
++
++  return (
++    <div className="space-y-6">
++      <div className="bg-white rounded-xl shadow-sm p-6">
++        <h3 className="text-lg font-bold text-gray-800 mb-1">Bannières de la page d'accueil</h3>
++        <p className="text-sm text-gray-500 mb-4">
++          Cliquez sur une bannière pour changer son image, le produit associé et son texte.
++        </p>
++
++        <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr_1fr] md:grid-rows-2 gap-3 md:h-[360px]">
++          <div className="md:col-start-2 md:row-start-1 md:row-span-2">
++            <BannerSlotTile
++              slot="main"
++              big
++              banner={bySlot.main}
++              onClick={() => setEditingSlot("main")}
++            />
++          </div>
++          <div className="md:col-start-1 md:row-start-1">
++            <BannerSlotTile
++              slot="left-top"
++              banner={bySlot["left-top"]}
++              onClick={() => setEditingSlot("left-top")}
++            />
++          </div>
++          <div className="md:col-start-1 md:row-start-2">
++            <BannerSlotTile
++              slot="left-bottom"
++              banner={bySlot["left-bottom"]}
++              onClick={() => setEditingSlot("left-bottom")}
++            />
++          </div>
++          <div className="md:col-start-3 md:row-start-1">
++            <BannerSlotTile
++              slot="right-top"
++              banner={bySlot["right-top"]}
++              onClick={() => setEditingSlot("right-top")}
++            />
++          </div>
++          <div className="md:col-start-3 md:row-start-2">
++            <BannerSlotTile
++              slot="right-bottom"
++              banner={bySlot["right-bottom"]}
++              onClick={() => setEditingSlot("right-bottom")}
++            />
++          </div>
++        </div>
++      </div>
++
++      <FeaturedCategoriesEditor
++        featuredCategories={config?.featuredCategories}
++        onSaved={setConfig}
++      />
++
++      {editingSlot && (
++        <BannerEditModal
++          slot={editingSlot}
++          banner={bySlot[editingSlot]}
++          onClose={() => setEditingSlot(null)}
++          onSaved={setConfig}
++        />
++      )}
++    </div>
++  );
++};
++
++export default DashHomepage;
+diff --git a/client/src/components/Home/HomeBanners.jsx b/client/src/components/Home/HomeBanners.jsx
+new file mode 100644
+index 0000000..b4d5935
+--- /dev/null
++++ b/client/src/components/Home/HomeBanners.jsx
+@@ -0,0 +1,151 @@
++import React, { useEffect, useState } from "react";
++import { useNavigate } from "react-router-dom";
++import axios from "axios";
++
++const API_URL = "http://localhost:8000/api/homepage";
++
++/**
++ * Renders the 5-slot promotional banner grid used at the top of the
++ * homepage, right after the header:
++ *
++ *   +-----------+-----------------------+-----------+
++ *   | left-top  |                       | right-top |
++ *   +-----------+   main (big, center)  +-----------+
++ *   |left-bottom|                       |right-bottom|
++ *   +-----------+-----------------------+-----------+
++ *
++ * Content (image + linked product) is fully controlled by the admin via
++ * the "Homepage" section of the dashboard.
++ */
++const SLOT_POSITION = {
++  "left-top": "md:col-start-1 md:row-start-1",
++  "left-bottom": "md:col-start-1 md:row-start-2",
++  main: "md:col-start-2 md:row-start-1 md:row-span-2",
++  "right-top": "md:col-start-3 md:row-start-1",
++  "right-bottom": "md:col-start-3 md:row-start-2",
++};
++
++const BannerTile = ({ banner, big, slot, onClick }) => {
++  const hasImage = !!banner?.image?.url;
++
++  return (
++    <button
++      type="button"
++      onClick={onClick}
++      className={`group relative w-full overflow-hidden rounded-xl bg-gray-100 text-left transition-transform duration-300 ${
++        SLOT_POSITION[slot]
++      } ${big ? "h-[260px] md:h-full md:min-h-[320px]" : "h-[140px] md:h-full"} ${
++        banner?.product || hasImage ? "cursor-pointer" : "cursor-default"
++      }`}
++      disabled={!banner?.product && !hasImage}
++    >
++      {hasImage ? (
++        <img
++          src={banner.image.url}
++          alt={banner.title || "Banner"}
++          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
++        />
++      ) : (
++        <div className="absolute inset-0 flex items-center justify-center bg-gray-200 text-gray-400 text-sm">
++          {big ? "Grande affiche principale" : "Petite affiche"}
++        </div>
++      )}
++
++      {(banner?.title || banner?.subtitle) && (
++        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/60 via-black/10 to-transparent p-4 md:p-6">
++          {banner.title && (
++            <h3
++              className={`font-bold text-white drop-shadow ${
++                big ? "text-xl md:text-3xl" : "text-sm md:text-base"
++              }`}
++            >
++              {banner.title}
++            </h3>
++          )}
++          {banner.subtitle && (
++            <p
++              className={`text-white/90 drop-shadow ${
++                big ? "text-sm md:text-base mt-1" : "text-xs mt-0.5"
++              }`}
++            >
++              {banner.subtitle}
++            </p>
++          )}
++        </div>
++      )}
++    </button>
++  );
++};
++
++const HomeBanners = () => {
++  const navigate = useNavigate();
++  const [banners, setBanners] = useState([]);
++  const [loading, setLoading] = useState(true);
++
++  useEffect(() => {
++    const fetchConfig = async () => {
++      try {
++        const res = await axios.get(API_URL);
++        const list = (res.data?.config?.banners || []).filter(
++          (b) => b.isActive !== false
++        );
++        setBanners(list);
++      } catch (error) {
++        console.error("Error fetching homepage banners:", error);
++      } finally {
++        setLoading(false);
++      }
++    };
++    fetchConfig();
++  }, []);
++
++  const bySlot = Object.fromEntries(banners.map((b) => [b.slot, b]));
++  const hasAnyContent = banners.some((b) => b?.image?.url);
++
++  if (loading || !hasAnyContent) {
++    // Nothing configured yet (or still loading) — render nothing rather
++    // than an empty placeholder grid on the storefront.
++    return null;
++  }
++
++  const handleBannerClick = (banner) => {
++    if (banner?.product?._id) {
++      navigate(`/products/${banner.product._id}`);
++    }
++  };
++
++  return (
++    <section className="container mx-auto px-4 py-8">
++      <div className="flex flex-col gap-4 md:grid md:grid-cols-[1fr_2fr_1fr] md:grid-rows-2 md:h-[420px]">
++        <BannerTile
++          big
++          slot="main"
++          banner={bySlot.main}
++          onClick={() => handleBannerClick(bySlot.main)}
++        />
++        <BannerTile
++          slot="left-top"
++          banner={bySlot["left-top"]}
++          onClick={() => handleBannerClick(bySlot["left-top"])}
++        />
++        <BannerTile
++          slot="left-bottom"
++          banner={bySlot["left-bottom"]}
++          onClick={() => handleBannerClick(bySlot["left-bottom"])}
++        />
++        <BannerTile
++          slot="right-top"
++          banner={bySlot["right-top"]}
++          onClick={() => handleBannerClick(bySlot["right-top"])}
++        />
++        <BannerTile
++          slot="right-bottom"
++          banner={bySlot["right-bottom"]}
++          onClick={() => handleBannerClick(bySlot["right-bottom"])}
++        />
++      </div>
++    </section>
++  );
++};
++
++export default HomeBanners;
+diff --git a/client/src/components/Home/HomeCategories.jsx b/client/src/components/Home/HomeCategories.jsx
+new file mode 100644
+index 0000000..c9f3a4d
+--- /dev/null
++++ b/client/src/components/Home/HomeCategories.jsx
+@@ -0,0 +1,80 @@
++import React, { useEffect, useState } from "react";
++import { useNavigate } from "react-router-dom";
++import axios from "axios";
++import { useTranslation } from "react-i18next";
++
++const API_URL = "http://localhost:8000/api/homepage";
++
++/**
++ * "Achetez par catégorie" row: a horizontal list of category cards
++ * (rounded image + name below). Which categories appear here, in which
++ * order, and with which image is fully controlled by the admin via the
++ * "Homepage" section of the dashboard — this component just renders
++ * whatever it's given.
++ */
++const HomeCategories = () => {
++  const { t } = useTranslation();
++  const navigate = useNavigate();
++  const [categories, setCategories] = useState([]);
++  const [loading, setLoading] = useState(true);
++
++  useEffect(() => {
++    const fetchConfig = async () => {
++      try {
++        const res = await axios.get(API_URL);
++        const list = (res.data?.config?.featuredCategories || [])
++          .filter((fc) => fc.category)
++          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
++        setCategories(list);
++      } catch (error) {
++        console.error("Error fetching homepage categories:", error);
++      } finally {
++        setLoading(false);
++      }
++    };
++    fetchConfig();
++  }, []);
++
++  if (loading || categories.length === 0) return null;
++
++  const handleClick = (categoryName) => {
++    navigate(`/products?category=${encodeURIComponent(categoryName)}`);
++  };
++
++  return (
++    <section className="container mx-auto px-4 py-10">
++      <h2 className="text-2xl font-bold text-gray-800 mb-6">
++        {t("home.categories.title", "Achetez par catégorie")}
++      </h2>
++      <div className="flex gap-6 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-gray-300">
++        {categories.map((fc) => (
++          <button
++            key={fc.category._id}
++            type="button"
++            onClick={() => handleClick(fc.category.name)}
++            className="flex-shrink-0 w-36 md:w-44 flex flex-col items-center gap-3 group"
++          >
++            <div className="w-full aspect-square rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 group-hover:shadow-lg transition-shadow">
++              {fc.image?.url ? (
++                <img
++                  src={fc.image.url}
++                  alt={fc.category.name}
++                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
++                />
++              ) : (
++                <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">
++                  {fc.category.name}
++                </div>
++              )}
++            </div>
++            <span className="text-sm font-medium text-gray-700 text-center">
++              {fc.category.name}
++            </span>
++          </button>
++        ))}
++      </div>
++    </section>
++  );
++};
++
++export default HomeCategories;
+diff --git a/server/controllers/homepageController.js b/server/controllers/homepageController.js
+new file mode 100644
+index 0000000..eb085ad
+--- /dev/null
++++ b/server/controllers/homepageController.js
+@@ -0,0 +1,186 @@
++const mongoose = require("mongoose");
++const HomepageConfig = require("../models/HomepageConfig");
++const { BANNER_SLOTS } = require("../models/HomepageConfig");
++const { uploadToCloudinary, cloudinary } = require("../utils/uploadsImages");
++
++// There is only ever one homepage configuration document. This helper
++// fetches it, creating an empty default (with all 5 banner slots present)
++// the first time it's needed.
++const getOrCreateConfig = async () => {
++  let config = await HomepageConfig.findOne();
++  if (!config) {
++    config = await HomepageConfig.create({
++      banners: BANNER_SLOTS.map((slot) => ({ slot })),
++      featuredCategories: [],
++    });
++  } else {
++    // Make sure every known slot exists (handles the case where slots are
++    // added in a future update).
++    const existingSlots = config.banners.map((b) => b.slot);
++    const missing = BANNER_SLOTS.filter((s) => !existingSlots.includes(s));
++    if (missing.length > 0) {
++      config.banners.push(...missing.map((slot) => ({ slot })));
++      await config.save();
++    }
++  }
++  return config;
++};
++
++// GET /api/homepage
++// Public endpoint used by the storefront homepage.
++exports.getHomepageConfig = async (req, res) => {
++  try {
++    const config = await getOrCreateConfig();
++    const populated = await HomepageConfig.findById(config._id)
++      .populate({
++        path: "banners.product",
++        select: "name images reference sellers",
++      })
++      .populate({
++        path: "featuredCategories.category",
++        select: "name subcategories",
++      });
++
++    res.status(200).json({ success: true, config: populated });
++  } catch (error) {
++    console.error("Error fetching homepage config:", error);
++    res.status(500).json({ success: false, message: "Failed to fetch homepage configuration" });
++  }
++};
++
++// POST /api/homepage/upload-image  (multipart, field name: "image")
++// Generic image-upload endpoint reused by both the banner editor and the
++// featured-category editor in the admin dashboard. Returns the Cloudinary
++// url/publicId so the admin UI can attach it to a banner or category before
++// saving.
++exports.uploadImage = async (req, res) => {
++  try {
++    if (!req.file) {
++      return res.status(400).json({ success: false, message: "No image file provided" });
++    }
++    const result = await uploadToCloudinary(req.file.buffer);
++    res.status(200).json({
++      success: true,
++      image: { url: result.secure_url, publicId: result.public_id },
++    });
++  } catch (error) {
++    console.error("Error uploading homepage image:", error);
++    res.status(500).json({ success: false, message: "Failed to upload image" });
++  }
++};
++
++// PUT /api/homepage/banners
++// Body: { banners: [ { slot, image: {url, publicId} | null, product: id | null, title, subtitle, isActive } ] }
++// Replaces the banners array. Only the 5 known slots are accepted; any
++// unknown slot in the payload is ignored, and any known slot missing from
++// the payload keeps its previous value.
++exports.updateBanners = async (req, res) => {
++  try {
++    const { banners } = req.body;
++    if (!Array.isArray(banners)) {
++      return res.status(400).json({ success: false, message: "banners must be an array" });
++    }
++
++    const config = await getOrCreateConfig();
++
++    for (const incoming of banners) {
++      if (!incoming || !BANNER_SLOTS.includes(incoming.slot)) continue;
++
++      if (incoming.product && !mongoose.isValidObjectId(incoming.product)) {
++        return res.status(400).json({
++          success: false,
++          message: `Invalid product id for slot "${incoming.slot}"`,
++        });
++      }
++
++      const existing = config.banners.find((b) => b.slot === incoming.slot);
++      const previousPublicId = existing?.image?.publicId;
++      const nextImage = incoming.image ?? existing?.image ?? {};
++
++      // If a new image replaced an old one, clean up the old Cloudinary asset.
++      if (
++        previousPublicId &&
++        nextImage?.publicId &&
++        nextImage.publicId !== previousPublicId
++      ) {
++        cloudinary.uploader.destroy(previousPublicId).catch(() => {});
++      }
++
++      const updated = {
++        slot: incoming.slot,
++        image: nextImage,
++        product: incoming.product ?? null,
++        title: incoming.title ?? existing?.title ?? "",
++        subtitle: incoming.subtitle ?? existing?.subtitle ?? "",
++        isActive: incoming.isActive ?? existing?.isActive ?? true,
++      };
++
++      if (existing) {
++        Object.assign(existing, updated);
++      } else {
++        config.banners.push(updated);
++      }
++    }
++
++    await config.save();
++    const populated = await HomepageConfig.findById(config._id)
++      .populate({ path: "banners.product", select: "name images reference sellers" })
++      .populate({ path: "featuredCategories.category", select: "name subcategories" });
++
++    res.status(200).json({ success: true, config: populated });
++  } catch (error) {
++    console.error("Error updating homepage banners:", error);
++    res.status(500).json({ success: false, message: "Failed to update banners" });
++  }
++};
++
++// PUT /api/homepage/featured-categories
++// Body: { featuredCategories: [ { category: id, image: {url, publicId} | null, order } ] }
++// Replaces the featuredCategories array entirely — this is the "Achetez par
++// catégorie" row on the homepage, fully controlled by the admin.
++exports.updateFeaturedCategories = async (req, res) => {
++  try {
++    const { featuredCategories } = req.body;
++    if (!Array.isArray(featuredCategories)) {
++      return res
++        .status(400)
++        .json({ success: false, message: "featuredCategories must be an array" });
++    }
++
++    const invalidIds = featuredCategories.filter(
++      (fc) => !fc?.category || !mongoose.isValidObjectId(fc.category)
++    );
++    if (invalidIds.length > 0) {
++      return res.status(400).json({ success: false, message: "Invalid category id supplied" });
++    }
++
++    const config = await getOrCreateConfig();
++
++    // Clean up Cloudinary assets for images that are no longer referenced.
++    const nextPublicIds = new Set(
++      featuredCategories.map((fc) => fc.image?.publicId).filter(Boolean)
++    );
++    config.featuredCategories.forEach((fc) => {
++      const publicId = fc.image?.publicId;
++      if (publicId && !nextPublicIds.has(publicId)) {
++        cloudinary.uploader.destroy(publicId).catch(() => {});
++      }
++    });
++
++    config.featuredCategories = featuredCategories.map((fc, index) => ({
++      category: fc.category,
++      image: fc.image ?? {},
++      order: typeof fc.order === "number" ? fc.order : index,
++    }));
++
++    await config.save();
++    const populated = await HomepageConfig.findById(config._id)
++      .populate({ path: "banners.product", select: "name images reference sellers" })
++      .populate({ path: "featuredCategories.category", select: "name subcategories" });
++
++    res.status(200).json({ success: true, config: populated });
++  } catch (error) {
++    console.error("Error updating featured categories:", error);
++    res.status(500).json({ success: false, message: "Failed to update featured categories" });
++  }
++};
+diff --git a/server/models/HomepageConfig.js b/server/models/HomepageConfig.js
+new file mode 100644
+index 0000000..5eee263
+--- /dev/null
++++ b/server/models/HomepageConfig.js
+@@ -0,0 +1,73 @@
++const mongoose = require("mongoose");
++
++// The 5 fixed banner slots that make up the homepage banner grid:
++//
++//   +-----------+-----------------------+-----------+
++//   | left-top  |                       | right-top |
++//   +-----------+   main (big, center)  +-----------+
++//   |left-bottom|                       |right-bottom|
++//   +-----------+-----------------------+-----------+
++//
++const BANNER_SLOTS = ["main", "left-top", "left-bottom", "right-top", "right-bottom"];
++
++const imageSchema = new mongoose.Schema(
++  {
++    url: { type: String, default: "" },
++    publicId: { type: String, default: "" },
++  },
++  { _id: false }
++);
++
++const bannerSchema = new mongoose.Schema(
++  {
++    slot: {
++      type: String,
++      enum: BANNER_SLOTS,
++      required: true,
++    },
++    image: { type: imageSchema, default: () => ({}) },
++    // A banner can optionally link to a product. Clicking it takes the
++    // shopper straight to that product's page.
++    product: {
++      type: mongoose.Schema.Types.ObjectId,
++      ref: "Product",
++      default: null,
++    },
++    title: { type: String, default: "" },
++    subtitle: { type: String, default: "" },
++    isActive: { type: Boolean, default: true },
++  },
++  { _id: false }
++);
++
++const featuredCategorySchema = new mongoose.Schema(
++  {
++    category: {
++      type: mongoose.Schema.Types.ObjectId,
++      ref: "Category",
++      required: true,
++    },
++    image: { type: imageSchema, default: () => ({}) },
++    order: { type: Number, default: 0 },
++  },
++  { _id: false }
++);
++
++const HomepageConfigSchema = new mongoose.Schema(
++  {
++    banners: {
++      type: [bannerSchema],
++      default: [],
++    },
++    featuredCategories: {
++      type: [featuredCategorySchema],
++      default: [],
++    },
++  },
++  { timestamps: true }
++);
++
++HomepageConfigSchema.statics.BANNER_SLOTS = BANNER_SLOTS;
++
++module.exports = mongoose.model("HomepageConfig", HomepageConfigSchema);
++module.exports.BANNER_SLOTS = BANNER_SLOTS;
+diff --git a/server/routes/Homepage.routes.js b/server/routes/Homepage.routes.js
+new file mode 100644
+index 0000000..1cff9ba
+--- /dev/null
++++ b/server/routes/Homepage.routes.js
+@@ -0,0 +1,23 @@
++const express = require("express");
++const router = express.Router();
++const homepageController = require("../controllers/homepageController");
++const { upload, handleUploadErrors } = require("../utils/uploadsImages");
++
++// Public: fetch the current homepage layout (banners + featured categories)
++router.get("/", homepageController.getHomepageConfig);
++
++// Admin: upload a single image (used for a banner or a featured category)
++router.post(
++  "/upload-image",
++  upload.single("image"),
++  handleUploadErrors,
++  homepageController.uploadImage
++);
++
++// Admin: save the 5 banner slots
++router.put("/banners", homepageController.updateBanners);
++
++// Admin: save the "Achetez par catégorie" row
++router.put("/featured-categories", homepageController.updateFeaturedCategories);
++
++module.exports = (app) => app.use("/api/homepage", router);
+diff --git a/server/server.js b/server/server.js
+index 9a63ee3..63ef0b8 100644
+--- a/server/server.js
++++ b/server/server.js
+@@ -32,6 +32,7 @@ require("./routes/Seller.routes")(app);
+ require("./routes/Category.routes")(app);
+ require("./routes/Delivery.routes")(app);
+ require("./routes/Admin.routes")(app);
++require("./routes/Homepage.routes")(app);
+ 
+ const promotionRoutes = require("./routes/Promotion.routes");
+ const reviewRoutes = require("./routes/Review.routes");

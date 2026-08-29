@@ -32,6 +32,7 @@ require("./routes/Seller.routes")(app);
 require("./routes/Category.routes")(app);
 require("./routes/Delivery.routes")(app);
 require("./routes/Admin.routes")(app);
+require("./routes/Homepage.routes")(app);
 
 const promotionRoutes = require("./routes/Promotion.routes");
 const reviewRoutes = require("./routes/Review.routes");
