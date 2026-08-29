@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useSelector, useDispatch } from "react-redux";
@@ -51,14 +51,33 @@ const SearchPage = () => {
 
   const API_URL = "http://localhost:8000/api/wishlist";
 
-  // Update URL when searchParams.q changes
+  // Single source of truth for which "q" was last synced between the URL
+  // and local state, so the two effects below don't fight each other when
+  // a new search is triggered from the header while already on this page.
+  const lastSyncedQuery = useRef(initialQuery);
+
+  // URL -> state: whenever the URL's "q" changes because of external
+  // navigation (e.g. the header search bar), pull it into local state so a
+  // second/third search actually triggers a refetch.
   useEffect(() => {
-    if (searchParams.q !== initialQuery) {
+    const params = new URLSearchParams(location.search);
+    const urlQuery = params.get("q") || "";
+    if (urlQuery !== lastSyncedQuery.current) {
+      lastSyncedQuery.current = urlQuery;
+      setSearchParams((prev) => ({ ...prev, q: urlQuery, page: 1 }));
+    }
+  }, [location.search]);
+
+  // state -> URL: whenever the query is edited locally (the search input in
+  // the filters panel), reflect it in the URL for shareable/back-button links.
+  useEffect(() => {
+    if (searchParams.q !== lastSyncedQuery.current) {
+      lastSyncedQuery.current = searchParams.q;
       navigate(`/search?q=${encodeURIComponent(searchParams.q)}`, {
         replace: true,
       });
     }
-  }, [searchParams.q, navigate, initialQuery]);
+  }, [searchParams.q, navigate]);
 
   // Fetch categories on mount
   useEffect(() => {

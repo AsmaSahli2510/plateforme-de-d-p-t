@@ -14,8 +14,11 @@ router.post(
   homepageController.uploadImage
 );
 
-// Admin: save the 5 banner slots
+// Admin: save the 4 single-slot banners (left/right, top/bottom)
 router.put("/banners", homepageController.updateBanners);
+
+// Admin: save the full list of "main" carousel slides
+router.put("/main-banners", homepageController.updateMainBanners);
 
 // Admin: save the "Achetez par catégorie" row
 router.put("/featured-categories", homepageController.updateFeaturedCategories);

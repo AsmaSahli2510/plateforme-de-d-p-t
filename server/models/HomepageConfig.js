@@ -25,6 +25,10 @@ const bannerSchema = new mongoose.Schema(
       enum: BANNER_SLOTS,
       required: true,
     },
+    // Only meaningful for slot "main": since that slot can hold several
+    // banners rendered as a carousel, this controls the slide order.
+    // Ignored for the other 4 (single-banner) slots.
+    order: { type: Number, default: 0 },
     image: { type: imageSchema, default: () => ({}) },
     // A banner can optionally link to a product. Clicking it takes the
     // shopper straight to that product's page.
@@ -36,8 +40,10 @@ const bannerSchema = new mongoose.Schema(
     title: { type: String, default: "" },
     subtitle: { type: String, default: "" },
     isActive: { type: Boolean, default: true },
-  },
-  { _id: false }
+  }
+  // Each banner keeps its own auto-generated _id (needed for the "main"
+  // slot, which can hold several carousel slides that must be individually
+  // addressable from the admin UI).
 );
 
 const featuredCategorySchema = new mongoose.Schema(

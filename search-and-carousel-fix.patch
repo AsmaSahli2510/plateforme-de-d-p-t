@@ -1,0 +1,849 @@
+diff --git a/client/src/Pages/SearchPage.jsx b/client/src/Pages/SearchPage.jsx
+index cccf35c..0db8a8b 100644
+--- a/client/src/Pages/SearchPage.jsx
++++ b/client/src/Pages/SearchPage.jsx
+@@ -1,4 +1,4 @@
+-import React, { useState, useEffect } from "react";
++import React, { useState, useEffect, useRef } from "react";
+ import { useLocation, useNavigate } from "react-router-dom";
+ import axios from "axios";
+ import { useSelector, useDispatch } from "react-redux";
+@@ -51,14 +51,33 @@ const SearchPage = () => {
+ 
+   const API_URL = "http://localhost:8000/api/wishlist";
+ 
+-  // Update URL when searchParams.q changes
++  // Single source of truth for which "q" was last synced between the URL
++  // and local state, so the two effects below don't fight each other when
++  // a new search is triggered from the header while already on this page.
++  const lastSyncedQuery = useRef(initialQuery);
++
++  // URL -> state: whenever the URL's "q" changes because of external
++  // navigation (e.g. the header search bar), pull it into local state so a
++  // second/third search actually triggers a refetch.
++  useEffect(() => {
++    const params = new URLSearchParams(location.search);
++    const urlQuery = params.get("q") || "";
++    if (urlQuery !== lastSyncedQuery.current) {
++      lastSyncedQuery.current = urlQuery;
++      setSearchParams((prev) => ({ ...prev, q: urlQuery, page: 1 }));
++    }
++  }, [location.search]);
++
++  // state -> URL: whenever the query is edited locally (the search input in
++  // the filters panel), reflect it in the URL for shareable/back-button links.
+   useEffect(() => {
+-    if (searchParams.q !== initialQuery) {
++    if (searchParams.q !== lastSyncedQuery.current) {
++      lastSyncedQuery.current = searchParams.q;
+       navigate(`/search?q=${encodeURIComponent(searchParams.q)}`, {
+         replace: true,
+       });
+     }
+-  }, [searchParams.q, navigate, initialQuery]);
++  }, [searchParams.q, navigate]);
+ 
+   // Fetch categories on mount
+   useEffect(() => {
+diff --git a/client/src/components/Admin/DashHomepage.jsx b/client/src/components/Admin/DashHomepage.jsx
+index d111298..e9a125d 100644
+--- a/client/src/components/Admin/DashHomepage.jsx
++++ b/client/src/components/Admin/DashHomepage.jsx
+@@ -304,6 +304,366 @@ const BannerEditModal = ({ slot, banner, onClose, onSaved }) => {
+   );
+ };
+ 
++/* ---------------------------------------------------------------------- */
++/*  Single slide editor, used inside the main carousel manager             */
++/* ---------------------------------------------------------------------- */
++const MainSlideEditModal = ({ slide, onClose, onSave }) => {
++  const [imagePreview, setImagePreview] = useState(slide?.image?.url || "");
++  const [imageFile, setImageFile] = useState(null);
++  const [product, setProduct] = useState(slide?.product || null);
++  const [title, setTitle] = useState(slide?.title || "");
++  const [subtitle, setSubtitle] = useState(slide?.subtitle || "");
++  const [isActive, setIsActive] = useState(slide?.isActive !== false);
++  const [saving, setSaving] = useState(false);
++
++  const handleFileChange = (e) => {
++    const file = e.target.files?.[0];
++    if (!file) return;
++    setImageFile(file);
++    setImagePreview(URL.createObjectURL(file));
++  };
++
++  const handleRemoveImage = () => {
++    setImageFile(null);
++    setImagePreview("");
++  };
++
++  const handleSave = async () => {
++    setSaving(true);
++    try {
++      let image = slide?.image?.url ? slide.image : null;
++      if (!imagePreview) image = null;
++
++      if (imageFile) {
++        const formData = new FormData();
++        formData.append("image", imageFile);
++        const uploadRes = await axios.post(`${API}/homepage/upload-image`, formData, {
++          headers: { "Content-Type": "multipart/form-data" },
++        });
++        image = uploadRes.data.image;
++      }
++
++      onSave({
++        _id: slide?._id,
++        image,
++        product: product || null,
++        title,
++        subtitle,
++        isActive,
++      });
++      onClose();
++    } catch (err) {
++      console.error("Error preparing slide:", err);
++      toast.error(err.response?.data?.message || "Échec de l'envoi de l'image");
++    } finally {
++      setSaving(false);
++    }
++  };
++
++  return (
++    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
++      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
++        <div className="flex items-center justify-between mb-4">
++          <h3 className="text-lg font-bold text-gray-800">
++            {slide ? "Modifier la diapositive" : "Nouvelle diapositive"}
++          </h3>
++          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
++            <FiX size={20} />
++          </button>
++        </div>
++
++        <div className="space-y-4">
++          <div>
++            <label className="block text-sm font-medium text-gray-700 mb-1">Image</label>
++            {imagePreview ? (
++              <div className="relative">
++                <img
++                  src={imagePreview}
++                  alt="Slide preview"
++                  className="w-full h-40 object-cover rounded-lg border"
++                />
++                <button
++                  type="button"
++                  onClick={handleRemoveImage}
++                  className="absolute top-2 right-2 bg-white/90 rounded-full p-1.5 text-red-500 hover:bg-white shadow"
++                >
++                  <FiTrash2 size={14} />
++                </button>
++              </div>
++            ) : (
++              <label className="flex flex-col items-center justify-center h-40 border-2 border-dashed rounded-lg cursor-pointer hover:border-blue-400 text-gray-400">
++                <FiUpload size={24} />
++                <span className="text-sm mt-2">Choisir une image</span>
++                <input
++                  type="file"
++                  accept="image/*"
++                  className="hidden"
++                  onChange={handleFileChange}
++                />
++              </label>
++            )}
++          </div>
++
++          <ProductPicker selectedProduct={product} onSelect={setProduct} />
++
++          <div>
++            <label className="block text-sm font-medium text-gray-700 mb-1">
++              Titre (optionnel)
++            </label>
++            <input
++              type="text"
++              value={title}
++              onChange={(e) => setTitle(e.target.value)}
++              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
++            />
++          </div>
++          <div>
++            <label className="block text-sm font-medium text-gray-700 mb-1">
++              Sous-titre (optionnel)
++            </label>
++            <input
++              type="text"
++              value={subtitle}
++              onChange={(e) => setSubtitle(e.target.value)}
++              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
++            />
++          </div>
++
++          <label className="flex items-center gap-2 text-sm text-gray-700">
++            <input
++              type="checkbox"
++              checked={isActive}
++              onChange={(e) => setIsActive(e.target.checked)}
++              className="rounded"
++            />
++            Afficher cette diapositive sur la page d'accueil
++          </label>
++        </div>
++
++        <div className="flex justify-end gap-2 mt-6">
++          <button
++            onClick={onClose}
++            className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50"
++          >
++            Annuler
++          </button>
++          <button
++            onClick={handleSave}
++            disabled={saving || !imagePreview}
++            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1"
++          >
++            {saving ? "Envoi..." : (
++              <>
++                <FiCheck /> Valider la diapositive
++              </>
++            )}
++          </button>
++        </div>
++      </div>
++    </div>
++  );
++};
++
++/* ---------------------------------------------------------------------- */
++/*  Main carousel manager: add / edit / reorder / remove carousel slides   */
++/* ---------------------------------------------------------------------- */
++const MainCarouselModal = ({ mainBanners, onClose, onSaved }) => {
++  const [slides, setSlides] = useState(
++    (mainBanners || [])
++      .slice()
++      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
++      .map((b) => ({
++        _id: b._id,
++        image: b.image || {},
++        product: b.product || null,
++        title: b.title || "",
++        subtitle: b.subtitle || "",
++        isActive: b.isActive !== false,
++      }))
++  );
++  const [editingIndex, setEditingIndex] = useState(null); // number | "new" | null
++  const [saving, setSaving] = useState(false);
++
++  const moveSlide = (index, direction) => {
++    setSlides((prev) => {
++      const next = [...prev];
++      const target = index + direction;
++      if (target < 0 || target >= next.length) return prev;
++      [next[index], next[target]] = [next[target], next[index]];
++      return next;
++    });
++  };
++
++  const removeSlide = (index) => {
++    setSlides((prev) => prev.filter((_, i) => i !== index));
++  };
++
++  const handleSlideSaved = (slideData) => {
++    setSlides((prev) => {
++      if (editingIndex === "new" || editingIndex === null) {
++        return [...prev, slideData];
++      }
++      const next = [...prev];
++      next[editingIndex] = { ...next[editingIndex], ...slideData };
++      return next;
++    });
++  };
++
++  const handleSaveAll = async () => {
++    setSaving(true);
++    try {
++      const payload = {
++        mainBanners: slides.map((s) => ({
++          image: s.image?.url ? s.image : null,
++          product: s.product?._id || s.product || null,
++          title: s.title,
++          subtitle: s.subtitle,
++          isActive: s.isActive,
++        })),
++      };
++      const res = await axios.put(`${API}/homepage/main-banners`, payload);
++      toast.success("Carrousel mis à jour");
++      onSaved(res.data.config);
++      onClose();
++    } catch (err) {
++      console.error("Error saving main carousel:", err);
++      toast.error(err.response?.data?.message || "Échec de la mise à jour");
++    } finally {
++      setSaving(false);
++    }
++  };
++
++  return (
++    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
++      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
++        <div className="flex items-center justify-between mb-1">
++          <h3 className="text-lg font-bold text-gray-800">
++            Carrousel de l'affiche principale
++          </h3>
++          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
++            <FiX size={20} />
++          </button>
++        </div>
++        <p className="text-sm text-gray-500 mb-4">
++          Ajoutez plusieurs diapositives : elles défilent automatiquement sur
++          la page d'accueil, chacune pouvant pointer vers un produit différent.
++        </p>
++
++        <div className="space-y-3">
++          {slides.map((slide, index) => (
++            <div
++              key={slide._id || index}
++              className="flex items-center gap-3 border rounded-lg px-3 py-2"
++            >
++              <div className="flex flex-col">
++                <button
++                  type="button"
++                  onClick={() => moveSlide(index, -1)}
++                  disabled={index === 0}
++                  className="text-gray-400 hover:text-gray-700 disabled:opacity-30"
++                >
++                  <FiArrowUp size={12} />
++                </button>
++                <button
++                  type="button"
++                  onClick={() => moveSlide(index, 1)}
++                  disabled={index === slides.length - 1}
++                  className="text-gray-400 hover:text-gray-700 disabled:opacity-30"
++                >
++                  <FiArrowDown size={12} />
++                </button>
++              </div>
++
++              <button
++                type="button"
++                onClick={() => setEditingIndex(index)}
++                className="w-16 h-16 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0 border"
++              >
++                {slide.image?.url ? (
++                  <img src={slide.image.url} alt="" className="w-full h-full object-cover" />
++                ) : (
++                  <div className="w-full h-full flex items-center justify-center text-gray-400">
++                    <FiUpload size={16} />
++                  </div>
++                )}
++              </button>
++
++              <div className="flex-1 min-w-0">
++                <p className="text-sm font-medium text-gray-800 truncate">
++                  {slide.title || `Diapositive ${index + 1}`}
++                </p>
++                <p className="text-xs text-gray-500 truncate">
++                  {slide.product?.name
++                    ? `→ ${slide.product.name}`
++                    : "Aucun produit lié"}
++                  {slide.isActive === false && " · Masquée"}
++                </p>
++              </div>
++
++              <button
++                type="button"
++                onClick={() => setEditingIndex(index)}
++                className="text-sm text-blue-600 hover:text-blue-700 flex-shrink-0"
++              >
++                Modifier
++              </button>
++              <button
++                type="button"
++                onClick={() => removeSlide(index)}
++                className="text-gray-400 hover:text-red-500 flex-shrink-0"
++              >
++                <FiTrash2 size={16} />
++              </button>
++            </div>
++          ))}
++
++          {slides.length === 0 && (
++            <p className="text-sm text-gray-400 text-center py-6 border border-dashed rounded-lg">
++              Aucune diapositive pour l'instant
++            </p>
++          )}
++
++          <button
++            type="button"
++            onClick={() => setEditingIndex("new")}
++            className="w-full py-2 border-2 border-dashed rounded-lg text-sm text-gray-500 hover:border-blue-400 hover:text-blue-600"
++          >
++            + Ajouter une diapositive
++          </button>
++        </div>
++
++        <div className="flex justify-end gap-2 mt-6">
++          <button
++            onClick={onClose}
++            className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50"
++          >
++            Annuler
++          </button>
++          <button
++            onClick={handleSaveAll}
++            disabled={saving}
++            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1"
++          >
++            {saving ? "Enregistrement..." : (
++              <>
++                <FiCheck /> Enregistrer le carrousel
++              </>
++            )}
++          </button>
++        </div>
++      </div>
++
++      {editingIndex !== null && (
++        <MainSlideEditModal
++          slide={editingIndex === "new" ? null : slides[editingIndex]}
++          onClose={() => setEditingIndex(null)}
++          onSave={handleSlideSaved}
++        />
++      )}
++    </div>
++  );
++};
++
+ /* ---------------------------------------------------------------------- */
+ /*  Banner slot tile (in the admin grid preview)                           */
+ /* ---------------------------------------------------------------------- */
+@@ -351,6 +711,51 @@ const BannerSlotTile = ({ slot, banner, big, onClick }) => (
+   </button>
+ );
+ 
++/* ---------------------------------------------------------------------- */
++/*  Main carousel slot tile: preview of the first slide + slide count      */
++/* ---------------------------------------------------------------------- */
++const MainCarouselSlotTile = ({ slides, onClick }) => {
++  const first = slides?.[0];
++  const activeCount = slides?.filter((s) => s.isActive !== false).length || 0;
++
++  return (
++    <button
++      type="button"
++      onClick={onClick}
++      className={`relative w-full h-full min-h-[220px] overflow-hidden rounded-lg border-2 border-dashed transition-colors text-left ${
++        first?.image?.url
++          ? "border-transparent"
++          : "border-gray-300 hover:border-blue-400 bg-gray-50"
++      }`}
++    >
++      {first?.image?.url ? (
++        <>
++          <img
++            src={first.image.url}
++            alt=""
++            className="absolute inset-0 w-full h-full object-cover"
++          />
++          <div className="absolute inset-0 bg-black/30 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center">
++            <span className="text-white text-xs font-medium bg-black/60 px-2 py-1 rounded">
++              Gérer le carrousel
++            </span>
++          </div>
++          <span className="absolute top-1 left-1 bg-gray-800/80 text-white text-[10px] px-1.5 py-0.5 rounded">
++            {slides.length} diapositive{slides.length > 1 ? "s" : ""}
++            {activeCount !== slides.length ? ` (${activeCount} visible${activeCount > 1 ? "s" : ""})` : ""}
++          </span>
++        </>
++      ) : (
++        <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-gray-400 p-2 text-center">
++          <FiUpload />
++          <span className="text-[11px]">{SLOT_LABELS.main}</span>
++          <span className="text-[10px]">(carrousel)</span>
++        </div>
++      )}
++    </button>
++  );
++};
++
+ /* ---------------------------------------------------------------------- */
+ /*  Featured categories editor                                             */
+ /* ---------------------------------------------------------------------- */
+@@ -561,6 +966,7 @@ const DashHomepage = () => {
+   const [config, setConfig] = useState(null);
+   const [loading, setLoading] = useState(true);
+   const [editingSlot, setEditingSlot] = useState(null);
++  const [managingCarousel, setManagingCarousel] = useState(false);
+ 
+   const fetchConfig = async () => {
+     setLoading(true);
+@@ -583,7 +989,12 @@ const DashHomepage = () => {
+     return <div className="p-6 text-gray-500">Chargement...</div>;
+   }
+ 
+-  const bySlot = Object.fromEntries((config?.banners || []).map((b) => [b.slot, b]));
++  const bySlot = Object.fromEntries(
++    (config?.banners || []).filter((b) => b.slot !== "main").map((b) => [b.slot, b])
++  );
++  const mainSlides = (config?.banners || [])
++    .filter((b) => b.slot === "main")
++    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+ 
+   return (
+     <div className="space-y-6">
+@@ -591,15 +1002,15 @@ const DashHomepage = () => {
+         <h3 className="text-lg font-bold text-gray-800 mb-1">Bannières de la page d'accueil</h3>
+         <p className="text-sm text-gray-500 mb-4">
+           Cliquez sur une bannière pour changer son image, le produit associé et son texte.
++          L'affiche principale (au centre) est un carrousel : vous pouvez y ajouter
++          plusieurs diapositives, chacune liée à un produit différent.
+         </p>
+ 
+         <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr_1fr] md:grid-rows-2 gap-3 md:h-[360px]">
+           <div className="md:col-start-2 md:row-start-1 md:row-span-2">
+-            <BannerSlotTile
+-              slot="main"
+-              big
+-              banner={bySlot.main}
+-              onClick={() => setEditingSlot("main")}
++            <MainCarouselSlotTile
++              slides={mainSlides}
++              onClick={() => setManagingCarousel(true)}
+             />
+           </div>
+           <div className="md:col-start-1 md:row-start-1">
+@@ -646,6 +1057,14 @@ const DashHomepage = () => {
+           onSaved={setConfig}
+         />
+       )}
++
++      {managingCarousel && (
++        <MainCarouselModal
++          mainBanners={mainSlides}
++          onClose={() => setManagingCarousel(false)}
++          onSaved={setConfig}
++        />
++      )}
+     </div>
+   );
+ };
+diff --git a/client/src/components/Home/HomeBanners.jsx b/client/src/components/Home/HomeBanners.jsx
+index 6dffeea..8dab47c 100644
+--- a/client/src/components/Home/HomeBanners.jsx
++++ b/client/src/components/Home/HomeBanners.jsx
+@@ -1,6 +1,7 @@
+-import React, { useEffect, useState } from "react";
++import React, { useEffect, useState, useCallback } from "react";
+ import { useNavigate } from "react-router-dom";
+ import axios from "axios";
++import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
+ 
+ const API_URL = "http://localhost:8000/api/homepage";
+ 
+@@ -77,6 +78,129 @@ const BannerTile = ({ banner, big, slot, onClick }) => {
+   );
+ };
+ 
++/**
++ * The "main" slot renders as a carousel: same size/position/design as a
++ * single big BannerTile, but cycling through several admin-configured
++ * slides (each with its own image, title/subtitle and linked product).
++ * Auto-advances every 5s and pauses while hovered; also supports manual
++ * arrows and dot navigation.
++ */
++const MainBannerCarousel = ({ slides, onSlideClick }) => {
++  const [index, setIndex] = useState(0);
++  const [paused, setPaused] = useState(false);
++  const count = slides.length;
++
++  const goTo = useCallback(
++    (i) => setIndex(((i % count) + count) % count),
++    [count]
++  );
++  const next = useCallback(() => goTo(index + 1), [goTo, index]);
++  const prev = useCallback(() => goTo(index - 1), [goTo, index]);
++
++  useEffect(() => {
++    if (count <= 1 || paused) return;
++    const timer = setInterval(() => {
++      setIndex((i) => (i + 1) % count);
++    }, 5000);
++    return () => clearInterval(timer);
++  }, [count, paused]);
++
++  return (
++    <div
++      className={`group relative w-full overflow-hidden rounded-xl bg-gray-100 text-left transition-transform duration-300 ${SLOT_POSITION.main} h-[260px] md:h-full md:min-h-[320px]`}
++      onMouseEnter={() => setPaused(true)}
++      onMouseLeave={() => setPaused(false)}
++    >
++      {slides.map((slide, i) => {
++        const slideHasImage = !!slide?.image?.url;
++        const clickable = !!slide?.product || slideHasImage;
++        return (
++          <button
++            key={slide._id || i}
++            type="button"
++            onClick={() => onSlideClick(slide)}
++            disabled={!clickable}
++            className={`absolute inset-0 transition-opacity duration-700 ${
++              i === index ? "opacity-100 z-10" : "opacity-0 pointer-events-none z-0"
++            } ${clickable ? "cursor-pointer" : "cursor-default"}`}
++          >
++            {slideHasImage ? (
++              <img
++                src={slide.image.url}
++                alt={slide.title || "Banner"}
++                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
++              />
++            ) : (
++              <div className="absolute inset-0 flex items-center justify-center bg-gray-200 text-gray-400 text-sm">
++                Grande affiche principale
++              </div>
++            )}
++
++            {(slide?.title || slide?.subtitle) && (
++              <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/60 via-black/10 to-transparent p-4 md:p-6">
++                {slide.title && (
++                  <h3 className="font-bold text-white drop-shadow text-xl md:text-3xl">
++                    {slide.title}
++                  </h3>
++                )}
++                {slide.subtitle && (
++                  <p className="text-white/90 drop-shadow text-sm md:text-base mt-1">
++                    {slide.subtitle}
++                  </p>
++                )}
++              </div>
++            )}
++          </button>
++        );
++      })}
++
++      {count > 1 && (
++        <>
++          <button
++            type="button"
++            onClick={(e) => {
++              e.stopPropagation();
++              prev();
++            }}
++            aria-label="Bannière précédente"
++            className="absolute z-20 left-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity"
++          >
++            <FaChevronLeft />
++          </button>
++          <button
++            type="button"
++            onClick={(e) => {
++              e.stopPropagation();
++              next();
++            }}
++            aria-label="Bannière suivante"
++            className="absolute z-20 right-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity"
++          >
++            <FaChevronRight />
++          </button>
++
++          <div className="absolute z-20 bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
++            {slides.map((_, i) => (
++              <button
++                key={i}
++                type="button"
++                onClick={(e) => {
++                  e.stopPropagation();
++                  goTo(i);
++                }}
++                aria-label={`Aller à la bannière ${i + 1}`}
++                className={`h-2 rounded-full transition-all ${
++                  i === index ? "w-5 bg-white" : "w-2 bg-white/50 hover:bg-white/80"
++                }`}
++              />
++            ))}
++          </div>
++        </>
++      )}
++    </div>
++  );
++};
++
+ const HomeBanners = () => {
+   const navigate = useNavigate();
+   const [banners, setBanners] = useState([]);
+@@ -99,8 +223,13 @@ const HomeBanners = () => {
+     fetchConfig();
+   }, []);
+ 
+-  const bySlot = Object.fromEntries(banners.map((b) => [b.slot, b]));
+-  const hasAnyContent = banners.some((b) => b?.image?.url);
++  const mainSlides = banners
++    .filter((b) => b.slot === "main" && b?.image?.url)
++    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
++  const bySlot = Object.fromEntries(
++    banners.filter((b) => b.slot !== "main").map((b) => [b.slot, b])
++  );
++  const hasAnyContent = mainSlides.length > 0 || Object.values(bySlot).some((b) => b?.image?.url);
+ 
+   if (loading || !hasAnyContent) {
+     // Nothing configured yet (or still loading) — render nothing rather
+@@ -117,12 +246,9 @@ const HomeBanners = () => {
+   return (
+     <section className="px-4 sm:px-8 py-8">
+       <div className="flex flex-col gap-4 md:grid md:grid-cols-[1fr_2fr_1fr] md:grid-rows-2 md:h-[420px]">
+-        <BannerTile
+-          big
+-          slot="main"
+-          banner={bySlot.main}
+-          onClick={() => handleBannerClick(bySlot.main)}
+-        />
++        {mainSlides.length > 0 && (
++          <MainBannerCarousel slides={mainSlides} onSlideClick={handleBannerClick} />
++        )}
+         <BannerTile
+           slot="left-top"
+           banner={bySlot["left-top"]}
+diff --git a/server/controllers/homepageController.js b/server/controllers/homepageController.js
+index eb085ad..81eba5b 100644
+--- a/server/controllers/homepageController.js
++++ b/server/controllers/homepageController.js
+@@ -14,10 +14,13 @@ const getOrCreateConfig = async () => {
+       featuredCategories: [],
+     });
+   } else {
+-    // Make sure every known slot exists (handles the case where slots are
+-    // added in a future update).
++    // Make sure every known *single-banner* slot exists (handles the case
++    // where slots are added in a future update). "main" is excluded here
++    // because it's a carousel and can legitimately hold 0, 1, or many
++    // banners — its presence isn't enforced.
++    const singleSlots = BANNER_SLOTS.filter((s) => s !== "main");
+     const existingSlots = config.banners.map((b) => b.slot);
+-    const missing = BANNER_SLOTS.filter((s) => !existingSlots.includes(s));
++    const missing = singleSlots.filter((s) => !existingSlots.includes(s));
+     if (missing.length > 0) {
+       config.banners.push(...missing.map((slot) => ({ slot })));
+       await config.save();
+@@ -85,6 +88,9 @@ exports.updateBanners = async (req, res) => {
+ 
+     for (const incoming of banners) {
+       if (!incoming || !BANNER_SLOTS.includes(incoming.slot)) continue;
++      // "main" is now a carousel with its own dedicated endpoint
++      // (PUT /api/homepage/main-banners) since it can hold several slides.
++      if (incoming.slot === "main") continue;
+ 
+       if (incoming.product && !mongoose.isValidObjectId(incoming.product)) {
+         return res.status(400).json({
+@@ -134,6 +140,68 @@ exports.updateBanners = async (req, res) => {
+   }
+ };
+ 
++// PUT /api/homepage/main-banners
++// Body: { mainBanners: [ { image, product, title, subtitle, isActive } ] }
++// Fully replaces the "main" slot's slides with the given list, in order —
++// this is what powers the main banner carousel. Each slide can link to a
++// different product, exactly like the other banner slots.
++exports.updateMainBanners = async (req, res) => {
++  try {
++    const { mainBanners } = req.body;
++    if (!Array.isArray(mainBanners)) {
++      return res
++        .status(400)
++        .json({ success: false, message: "mainBanners must be an array" });
++    }
++
++    for (const incoming of mainBanners) {
++      if (incoming?.product && !mongoose.isValidObjectId(incoming.product)) {
++        return res.status(400).json({
++          success: false,
++          message: "Invalid product id in main banners",
++        });
++      }
++    }
++
++    const config = await getOrCreateConfig();
++
++    // Clean up Cloudinary assets for slide images that are no longer used.
++    const previousMain = config.banners.filter((b) => b.slot === "main");
++    const nextPublicIds = new Set(
++      mainBanners.map((b) => b.image?.publicId).filter(Boolean)
++    );
++    previousMain.forEach((b) => {
++      const publicId = b.image?.publicId;
++      if (publicId && !nextPublicIds.has(publicId)) {
++        cloudinary.uploader.destroy(publicId).catch(() => {});
++      }
++    });
++
++    const otherBanners = config.banners.filter((b) => b.slot !== "main");
++    const newMain = mainBanners.map((b, index) => ({
++      slot: "main",
++      order: index,
++      image: b.image || {},
++      product: b.product || null,
++      title: b.title || "",
++      subtitle: b.subtitle || "",
++      isActive: b.isActive ?? true,
++    }));
++
++    config.banners = [...otherBanners, ...newMain];
++    await config.save();
++
++    const populated = await HomepageConfig.findById(config._id)
++      .populate({ path: "banners.product", select: "name images reference sellers" })
++      .populate({ path: "featuredCategories.category", select: "name subcategories" });
++
++    res.status(200).json({ success: true, config: populated });
++  } catch (error) {
++    console.error("Error updating main banners:", error);
++    res.status(500).json({ success: false, message: "Failed to update main banners" });
++  }
++};
++
+ // PUT /api/homepage/featured-categories
+ // Body: { featuredCategories: [ { category: id, image: {url, publicId} | null, order } ] }
+ // Replaces the featuredCategories array entirely — this is the "Achetez par
+diff --git a/server/models/HomepageConfig.js b/server/models/HomepageConfig.js
+index 5eee263..6e8aa68 100644
+--- a/server/models/HomepageConfig.js
++++ b/server/models/HomepageConfig.js
+@@ -25,6 +25,10 @@ const bannerSchema = new mongoose.Schema(
+       enum: BANNER_SLOTS,
+       required: true,
+     },
++    // Only meaningful for slot "main": since that slot can hold several
++    // banners rendered as a carousel, this controls the slide order.
++    // Ignored for the other 4 (single-banner) slots.
++    order: { type: Number, default: 0 },
+     image: { type: imageSchema, default: () => ({}) },
+     // A banner can optionally link to a product. Clicking it takes the
+     // shopper straight to that product's page.
+@@ -36,8 +40,10 @@ const bannerSchema = new mongoose.Schema(
+     title: { type: String, default: "" },
+     subtitle: { type: String, default: "" },
+     isActive: { type: Boolean, default: true },
+-  },
+-  { _id: false }
++  }
++  // Each banner keeps its own auto-generated _id (needed for the "main"
++  // slot, which can hold several carousel slides that must be individually
++  // addressable from the admin UI).
+ );
+ 
+ const featuredCategorySchema = new mongoose.Schema(
+diff --git a/server/routes/Homepage.routes.js b/server/routes/Homepage.routes.js
+index 1cff9ba..50aeb4b 100644
+--- a/server/routes/Homepage.routes.js
++++ b/server/routes/Homepage.routes.js
+@@ -14,9 +14,12 @@ router.post(
+   homepageController.uploadImage
+ );
+ 
+-// Admin: save the 5 banner slots
++// Admin: save the 4 single-slot banners (left/right, top/bottom)
+ router.put("/banners", homepageController.updateBanners);
+ 
++// Admin: save the full list of "main" carousel slides
++router.put("/main-banners", homepageController.updateMainBanners);
++
+ // Admin: save the "Achetez par catégorie" row
+ router.put("/featured-categories", homepageController.updateFeaturedCategories);
+ 

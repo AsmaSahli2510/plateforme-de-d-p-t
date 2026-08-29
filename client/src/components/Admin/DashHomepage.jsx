@@ -305,6 +305,366 @@ const BannerEditModal = ({ slot, banner, onClose, onSaved }) => {
 };
 
 /* ---------------------------------------------------------------------- */
+/*  Single slide editor, used inside the main carousel manager             */
+/* ---------------------------------------------------------------------- */
+const MainSlideEditModal = ({ slide, onClose, onSave }) => {
+  const [imagePreview, setImagePreview] = useState(slide?.image?.url || "");
+  const [imageFile, setImageFile] = useState(null);
+  const [product, setProduct] = useState(slide?.product || null);
+  const [title, setTitle] = useState(slide?.title || "");
+  const [subtitle, setSubtitle] = useState(slide?.subtitle || "");
+  const [isActive, setIsActive] = useState(slide?.isActive !== false);
+  const [saving, setSaving] = useState(false);
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    setImagePreview("");
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      let image = slide?.image?.url ? slide.image : null;
+      if (!imagePreview) image = null;
+
+      if (imageFile) {
+        const formData = new FormData();
+        formData.append("image", imageFile);
+        const uploadRes = await axios.post(`${API}/homepage/upload-image`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        image = uploadRes.data.image;
+      }
+
+      onSave({
+        _id: slide?._id,
+        image,
+        product: product || null,
+        title,
+        subtitle,
+        isActive,
+      });
+      onClose();
+    } catch (err) {
+      console.error("Error preparing slide:", err);
+      toast.error(err.response?.data?.message || "Échec de l'envoi de l'image");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-gray-800">
+            {slide ? "Modifier la diapositive" : "Nouvelle diapositive"}
+          </h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
+            <FiX size={20} />
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Image</label>
+            {imagePreview ? (
+              <div className="relative">
+                <img
+                  src={imagePreview}
+                  alt="Slide preview"
+                  className="w-full h-40 object-cover rounded-lg border"
+                />
+                <button
+                  type="button"
+                  onClick={handleRemoveImage}
+                  className="absolute top-2 right-2 bg-white/90 rounded-full p-1.5 text-red-500 hover:bg-white shadow"
+                >
+                  <FiTrash2 size={14} />
+                </button>
+              </div>
+            ) : (
+              <label className="flex flex-col items-center justify-center h-40 border-2 border-dashed rounded-lg cursor-pointer hover:border-blue-400 text-gray-400">
+                <FiUpload size={24} />
+                <span className="text-sm mt-2">Choisir une image</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+              </label>
+            )}
+          </div>
+
+          <ProductPicker selectedProduct={product} onSelect={setProduct} />
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Titre (optionnel)
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Sous-titre (optionnel)
+            </label>
+            <input
+              type="text"
+              value={subtitle}
+              onChange={(e) => setSubtitle(e.target.value)}
+              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="rounded"
+            />
+            Afficher cette diapositive sur la page d'accueil
+          </label>
+        </div>
+
+        <div className="flex justify-end gap-2 mt-6">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50"
+          >
+            Annuler
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving || !imagePreview}
+            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1"
+          >
+            {saving ? "Envoi..." : (
+              <>
+                <FiCheck /> Valider la diapositive
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ---------------------------------------------------------------------- */
+/*  Main carousel manager: add / edit / reorder / remove carousel slides   */
+/* ---------------------------------------------------------------------- */
+const MainCarouselModal = ({ mainBanners, onClose, onSaved }) => {
+  const [slides, setSlides] = useState(
+    (mainBanners || [])
+      .slice()
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+      .map((b) => ({
+        _id: b._id,
+        image: b.image || {},
+        product: b.product || null,
+        title: b.title || "",
+        subtitle: b.subtitle || "",
+        isActive: b.isActive !== false,
+      }))
+  );
+  const [editingIndex, setEditingIndex] = useState(null); // number | "new" | null
+  const [saving, setSaving] = useState(false);
+
+  const moveSlide = (index, direction) => {
+    setSlides((prev) => {
+      const next = [...prev];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+
+  const removeSlide = (index) => {
+    setSlides((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSlideSaved = (slideData) => {
+    setSlides((prev) => {
+      if (editingIndex === "new" || editingIndex === null) {
+        return [...prev, slideData];
+      }
+      const next = [...prev];
+      next[editingIndex] = { ...next[editingIndex], ...slideData };
+      return next;
+    });
+  };
+
+  const handleSaveAll = async () => {
+    setSaving(true);
+    try {
+      const payload = {
+        mainBanners: slides.map((s) => ({
+          image: s.image?.url ? s.image : null,
+          product: s.product?._id || s.product || null,
+          title: s.title,
+          subtitle: s.subtitle,
+          isActive: s.isActive,
+        })),
+      };
+      const res = await axios.put(`${API}/homepage/main-banners`, payload);
+      toast.success("Carrousel mis à jour");
+      onSaved(res.data.config);
+      onClose();
+    } catch (err) {
+      console.error("Error saving main carousel:", err);
+      toast.error(err.response?.data?.message || "Échec de la mise à jour");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-1">
+          <h3 className="text-lg font-bold text-gray-800">
+            Carrousel de l'affiche principale
+          </h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
+            <FiX size={20} />
+          </button>
+        </div>
+        <p className="text-sm text-gray-500 mb-4">
+          Ajoutez plusieurs diapositives : elles défilent automatiquement sur
+          la page d'accueil, chacune pouvant pointer vers un produit différent.
+        </p>
+
+        <div className="space-y-3">
+          {slides.map((slide, index) => (
+            <div
+              key={slide._id || index}
+              className="flex items-center gap-3 border rounded-lg px-3 py-2"
+            >
+              <div className="flex flex-col">
+                <button
+                  type="button"
+                  onClick={() => moveSlide(index, -1)}
+                  disabled={index === 0}
+                  className="text-gray-400 hover:text-gray-700 disabled:opacity-30"
+                >
+                  <FiArrowUp size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveSlide(index, 1)}
+                  disabled={index === slides.length - 1}
+                  className="text-gray-400 hover:text-gray-700 disabled:opacity-30"
+                >
+                  <FiArrowDown size={12} />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setEditingIndex(index)}
+                className="w-16 h-16 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0 border"
+              >
+                {slide.image?.url ? (
+                  <img src={slide.image.url} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-gray-400">
+                    <FiUpload size={16} />
+                  </div>
+                )}
+              </button>
+
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-800 truncate">
+                  {slide.title || `Diapositive ${index + 1}`}
+                </p>
+                <p className="text-xs text-gray-500 truncate">
+                  {slide.product?.name
+                    ? `→ ${slide.product.name}`
+                    : "Aucun produit lié"}
+                  {slide.isActive === false && " · Masquée"}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setEditingIndex(index)}
+                className="text-sm text-blue-600 hover:text-blue-700 flex-shrink-0"
+              >
+                Modifier
+              </button>
+              <button
+                type="button"
+                onClick={() => removeSlide(index)}
+                className="text-gray-400 hover:text-red-500 flex-shrink-0"
+              >
+                <FiTrash2 size={16} />
+              </button>
+            </div>
+          ))}
+
+          {slides.length === 0 && (
+            <p className="text-sm text-gray-400 text-center py-6 border border-dashed rounded-lg">
+              Aucune diapositive pour l'instant
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setEditingIndex("new")}
+            className="w-full py-2 border-2 border-dashed rounded-lg text-sm text-gray-500 hover:border-blue-400 hover:text-blue-600"
+          >
+            + Ajouter une diapositive
+          </button>
+        </div>
+
+        <div className="flex justify-end gap-2 mt-6">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50"
+          >
+            Annuler
+          </button>
+          <button
+            onClick={handleSaveAll}
+            disabled={saving}
+            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1"
+          >
+            {saving ? "Enregistrement..." : (
+              <>
+                <FiCheck /> Enregistrer le carrousel
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {editingIndex !== null && (
+        <MainSlideEditModal
+          slide={editingIndex === "new" ? null : slides[editingIndex]}
+          onClose={() => setEditingIndex(null)}
+          onSave={handleSlideSaved}
+        />
+      )}
+    </div>
+  );
+};
+
+/* ---------------------------------------------------------------------- */
 /*  Banner slot tile (in the admin grid preview)                           */
 /* ---------------------------------------------------------------------- */
 const BannerSlotTile = ({ slot, banner, big, onClick }) => (
@@ -350,6 +710,51 @@ const BannerSlotTile = ({ slot, banner, big, onClick }) => (
     )}
   </button>
 );
+
+/* ---------------------------------------------------------------------- */
+/*  Main carousel slot tile: preview of the first slide + slide count      */
+/* ---------------------------------------------------------------------- */
+const MainCarouselSlotTile = ({ slides, onClick }) => {
+  const first = slides?.[0];
+  const activeCount = slides?.filter((s) => s.isActive !== false).length || 0;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`relative w-full h-full min-h-[220px] overflow-hidden rounded-lg border-2 border-dashed transition-colors text-left ${
+        first?.image?.url
+          ? "border-transparent"
+          : "border-gray-300 hover:border-blue-400 bg-gray-50"
+      }`}
+    >
+      {first?.image?.url ? (
+        <>
+          <img
+            src={first.image.url}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-black/30 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center">
+            <span className="text-white text-xs font-medium bg-black/60 px-2 py-1 rounded">
+              Gérer le carrousel
+            </span>
+          </div>
+          <span className="absolute top-1 left-1 bg-gray-800/80 text-white text-[10px] px-1.5 py-0.5 rounded">
+            {slides.length} diapositive{slides.length > 1 ? "s" : ""}
+            {activeCount !== slides.length ? ` (${activeCount} visible${activeCount > 1 ? "s" : ""})` : ""}
+          </span>
+        </>
+      ) : (
+        <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-gray-400 p-2 text-center">
+          <FiUpload />
+          <span className="text-[11px]">{SLOT_LABELS.main}</span>
+          <span className="text-[10px]">(carrousel)</span>
+        </div>
+      )}
+    </button>
+  );
+};
 
 /* ---------------------------------------------------------------------- */
 /*  Featured categories editor                                             */
@@ -561,6 +966,7 @@ const DashHomepage = () => {
   const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editingSlot, setEditingSlot] = useState(null);
+  const [managingCarousel, setManagingCarousel] = useState(false);
 
   const fetchConfig = async () => {
     setLoading(true);
@@ -583,7 +989,12 @@ const DashHomepage = () => {
     return <div className="p-6 text-gray-500">Chargement...</div>;
   }
 
-  const bySlot = Object.fromEntries((config?.banners || []).map((b) => [b.slot, b]));
+  const bySlot = Object.fromEntries(
+    (config?.banners || []).filter((b) => b.slot !== "main").map((b) => [b.slot, b])
+  );
+  const mainSlides = (config?.banners || [])
+    .filter((b) => b.slot === "main")
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   return (
     <div className="space-y-6">
@@ -591,15 +1002,15 @@ const DashHomepage = () => {
         <h3 className="text-lg font-bold text-gray-800 mb-1">Bannières de la page d'accueil</h3>
         <p className="text-sm text-gray-500 mb-4">
           Cliquez sur une bannière pour changer son image, le produit associé et son texte.
+          L'affiche principale (au centre) est un carrousel : vous pouvez y ajouter
+          plusieurs diapositives, chacune liée à un produit différent.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr_1fr] md:grid-rows-2 gap-3 md:h-[360px]">
           <div className="md:col-start-2 md:row-start-1 md:row-span-2">
-            <BannerSlotTile
-              slot="main"
-              big
-              banner={bySlot.main}
-              onClick={() => setEditingSlot("main")}
+            <MainCarouselSlotTile
+              slides={mainSlides}
+              onClick={() => setManagingCarousel(true)}
             />
           </div>
           <div className="md:col-start-1 md:row-start-1">
@@ -643,6 +1054,14 @@ const DashHomepage = () => {
           slot={editingSlot}
           banner={bySlot[editingSlot]}
           onClose={() => setEditingSlot(null)}
+          onSaved={setConfig}
+        />
+      )}
+
+      {managingCarousel && (
+        <MainCarouselModal
+          mainBanners={mainSlides}
+          onClose={() => setManagingCarousel(false)}
           onSaved={setConfig}
         />
       )}

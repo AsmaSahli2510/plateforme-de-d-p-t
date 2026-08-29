@@ -14,10 +14,13 @@ const getOrCreateConfig = async () => {
       featuredCategories: [],
     });
   } else {
-    // Make sure every known slot exists (handles the case where slots are
-    // added in a future update).
+    // Make sure every known *single-banner* slot exists (handles the case
+    // where slots are added in a future update). "main" is excluded here
+    // because it's a carousel and can legitimately hold 0, 1, or many
+    // banners — its presence isn't enforced.
+    const singleSlots = BANNER_SLOTS.filter((s) => s !== "main");
     const existingSlots = config.banners.map((b) => b.slot);
-    const missing = BANNER_SLOTS.filter((s) => !existingSlots.includes(s));
+    const missing = singleSlots.filter((s) => !existingSlots.includes(s));
     if (missing.length > 0) {
       config.banners.push(...missing.map((slot) => ({ slot })));
       await config.save();
@@ -85,6 +88,9 @@ exports.updateBanners = async (req, res) => {
 
     for (const incoming of banners) {
       if (!incoming || !BANNER_SLOTS.includes(incoming.slot)) continue;
+      // "main" is now a carousel with its own dedicated endpoint
+      // (PUT /api/homepage/main-banners) since it can hold several slides.
+      if (incoming.slot === "main") continue;
 
       if (incoming.product && !mongoose.isValidObjectId(incoming.product)) {
         return res.status(400).json({
@@ -131,6 +137,68 @@ exports.updateBanners = async (req, res) => {
   } catch (error) {
     console.error("Error updating homepage banners:", error);
     res.status(500).json({ success: false, message: "Failed to update banners" });
+  }
+};
+
+// PUT /api/homepage/main-banners
+// Body: { mainBanners: [ { image, product, title, subtitle, isActive } ] }
+// Fully replaces the "main" slot's slides with the given list, in order —
+// this is what powers the main banner carousel. Each slide can link to a
+// different product, exactly like the other banner slots.
+exports.updateMainBanners = async (req, res) => {
+  try {
+    const { mainBanners } = req.body;
+    if (!Array.isArray(mainBanners)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "mainBanners must be an array" });
+    }
+
+    for (const incoming of mainBanners) {
+      if (incoming?.product && !mongoose.isValidObjectId(incoming.product)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid product id in main banners",
+        });
+      }
+    }
+
+    const config = await getOrCreateConfig();
+
+    // Clean up Cloudinary assets for slide images that are no longer used.
+    const previousMain = config.banners.filter((b) => b.slot === "main");
+    const nextPublicIds = new Set(
+      mainBanners.map((b) => b.image?.publicId).filter(Boolean)
+    );
+    previousMain.forEach((b) => {
+      const publicId = b.image?.publicId;
+      if (publicId && !nextPublicIds.has(publicId)) {
+        cloudinary.uploader.destroy(publicId).catch(() => {});
+      }
+    });
+
+    const otherBanners = config.banners.filter((b) => b.slot !== "main");
+    const newMain = mainBanners.map((b, index) => ({
+      slot: "main",
+      order: index,
+      image: b.image || {},
+      product: b.product || null,
+      title: b.title || "",
+      subtitle: b.subtitle || "",
+      isActive: b.isActive ?? true,
+    }));
+
+    config.banners = [...otherBanners, ...newMain];
+    await config.save();
+
+    const populated = await HomepageConfig.findById(config._id)
+      .populate({ path: "banners.product", select: "name images reference sellers" })
+      .populate({ path: "featuredCategories.category", select: "name subcategories" });
+
+    res.status(200).json({ success: true, config: populated });
+  } catch (error) {
+    console.error("Error updating main banners:", error);
+    res.status(500).json({ success: false, message: "Failed to update main banners" });
   }
 };
 
