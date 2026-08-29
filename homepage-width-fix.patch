@@ -1,0 +1,26 @@
+diff --git a/client/src/components/Home/HomeBanners.jsx b/client/src/components/Home/HomeBanners.jsx
+index b4d5935..6dffeea 100644
+--- a/client/src/components/Home/HomeBanners.jsx
++++ b/client/src/components/Home/HomeBanners.jsx
+@@ -115,7 +115,7 @@ const HomeBanners = () => {
+   };
+ 
+   return (
+-    <section className="container mx-auto px-4 py-8">
++    <section className="px-4 sm:px-8 py-8">
+       <div className="flex flex-col gap-4 md:grid md:grid-cols-[1fr_2fr_1fr] md:grid-rows-2 md:h-[420px]">
+         <BannerTile
+           big
+diff --git a/client/src/components/Home/HomeCategories.jsx b/client/src/components/Home/HomeCategories.jsx
+index c9f3a4d..8d7b302 100644
+--- a/client/src/components/Home/HomeCategories.jsx
++++ b/client/src/components/Home/HomeCategories.jsx
+@@ -42,7 +42,7 @@ const HomeCategories = () => {
+   };
+ 
+   return (
+-    <section className="container mx-auto px-4 py-10">
++    <section className="px-4 sm:px-8 py-10">
+       <h2 className="text-2xl font-bold text-gray-800 mb-6">
+         {t("home.categories.title", "Achetez par catégorie")}
+       </h2>

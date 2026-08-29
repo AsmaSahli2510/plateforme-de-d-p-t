@@ -115,7 +115,7 @@ const HomeBanners = () => {
   };
 
   return (
-    <section className="container mx-auto px-4 py-8">
+    <section className="px-4 sm:px-8 py-8">
       <div className="flex flex-col gap-4 md:grid md:grid-cols-[1fr_2fr_1fr] md:grid-rows-2 md:h-[420px]">
         <BannerTile
           big

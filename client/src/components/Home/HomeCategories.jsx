@@ -42,7 +42,7 @@ const HomeCategories = () => {
   };
 
   return (
-    <section className="container mx-auto px-4 py-10">
+    <section className="px-4 sm:px-8 py-10">
       <h2 className="text-2xl font-bold text-gray-800 mb-6">
         {t("home.categories.title", "Achetez par catégorie")}
       </h2>
