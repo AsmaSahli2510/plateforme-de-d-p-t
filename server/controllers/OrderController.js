@@ -22,9 +22,12 @@ const createOrder = async (req, res) => {
     } = req.body;
 
     // Validate input
-    if (!userId || !items || !items.length || !shippingInfo || !paymentMethod) {
+    if (!items || !items.length || !shippingInfo || !paymentMethod) {
       return res.status(400).json({ message: "Missing required fields" });
     }
+    // A logged-in user checks out with a userId; a guest checks out with
+    // just their shippingInfo (name/email/phone) and no account.
+    const isGuestOrder = !userId;
 
     // Validate product availability and stock
     for (const item of items) {
@@ -51,10 +54,13 @@ const createOrder = async (req, res) => {
       }
     }
 
-    // Validate user
-    const user = await User.findById(userId);
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
+    // Validate user (only applies to logged-in buyers, not guests)
+    let user = null;
+    if (!isGuestOrder) {
+      user = await User.findById(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
     }
 
     // Group items by seller for suborders
@@ -83,7 +89,8 @@ const createOrder = async (req, res) => {
 
     // Create the order
     const order = new Order({
-      userId,
+      userId: isGuestOrder ? null : userId,
+      isGuestOrder,
       items,
       suborders,
       shippingInfo,
@@ -115,23 +122,25 @@ const createOrder = async (req, res) => {
       }
     }
 
-    // Remove ordered items from the user's cart
-    const cart = await Cart.findOne({ userId });
-    if (cart) {
-      cart.items = cart.items.filter(
-        (cartItem) =>
-          !items.some(
-            (orderItem) =>
-              orderItem.productId.toString() ===
-                cartItem.productId.toString() &&
-              orderItem.sellerId.toString() === cartItem.sellerId.toString()
-          )
-      );
+    // Remove ordered items from the user's cart (guests have no server cart)
+    if (!isGuestOrder) {
+      const cart = await Cart.findOne({ userId });
+      if (cart) {
+        cart.items = cart.items.filter(
+          (cartItem) =>
+            !items.some(
+              (orderItem) =>
+                orderItem.productId.toString() ===
+                  cartItem.productId.toString() &&
+                orderItem.sellerId.toString() === cartItem.sellerId.toString()
+            )
+        );
 
-      if (cart.items.length === 0) {
-        await Cart.deleteOne({ userId });
-      } else {
-        await cart.save();
+        if (cart.items.length === 0) {
+          await Cart.deleteOne({ userId });
+        } else {
+          await cart.save();
+        }
       }
     }
 
@@ -154,8 +163,19 @@ const createOrder = async (req, res) => {
         select: "name email",
       });
 
-    // Send order confirmation email (async)
-    sendOrderConfirmationEmail(user.email, populatedOrder, user).catch((err) =>
+    // Send order confirmation email (async) — to the account email for
+    // buyers, or to the email they typed at checkout for guests.
+    const confirmationEmail = isGuestOrder
+      ? shippingInfo.email
+      : user.email;
+    const confirmationRecipient = isGuestOrder
+      ? { name: `${shippingInfo.firstName} ${shippingInfo.lastName}` }
+      : user;
+    sendOrderConfirmationEmail(
+      confirmationEmail,
+      populatedOrder,
+      confirmationRecipient
+    ).catch((err) =>
       console.error("Error sending confirmation email:", err)
     );
 
@@ -204,11 +224,20 @@ const getSellerSuborders = async (req, res) => {
         .map((suborder) => ({
           orderId: order._id,
           suborderId: suborder._id,
-          buyer: {
-            userId: order.userId._id,
-            name: order.userId.name,
-            email: order.userId.email,
-          },
+          buyer: order.userId
+            ? {
+                userId: order.userId._id,
+                name: order.userId.name,
+                email: order.userId.email,
+              }
+            : {
+                userId: null,
+                name: `${order.shippingInfo?.firstName || ""} ${
+                  order.shippingInfo?.lastName || ""
+                }`.trim(),
+                email: order.shippingInfo?.email,
+                isGuest: true,
+              },
           shippingInfo: order.shippingInfo,
           deliveryMethod: order.deliveryMethod,
           paymentMethod: order.paymentMethod,
@@ -290,6 +319,36 @@ const getOrderById = async (req, res) => {
     console.error("Error retrieving order:", error);
     res.status(500).json({
       message: "Failed to retrieve order",
+      error: error.message,
+    });
+  }
+};
+
+// Get the most recent order's shipping/checkout info for a user, to prefill checkout
+const getLastCheckoutInfo = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ message: "Invalid userId" });
+    }
+
+    const lastOrder = await Order.findOne({ userId })
+      .sort({ createdAt: -1 })
+      .select("shippingInfo deliveryMethod");
+
+    if (!lastOrder) {
+      return res.status(404).json({ message: "No previous orders found" });
+    }
+
+    res.status(200).json({
+      shippingInfo: lastOrder.shippingInfo,
+      deliveryMethod: lastOrder.deliveryMethod,
+    });
+  } catch (error) {
+    console.error("Error retrieving last checkout info:", error);
+    res.status(500).json({
+      message: "Failed to retrieve last checkout info",
       error: error.message,
     });
   }
@@ -562,6 +621,7 @@ module.exports = {
   createOrder,
   getOrderById,
   getUserOrders,
+  getLastCheckoutInfo,
   updateOrderStatus,
   getSellerSuborders,
   getSellerStats,

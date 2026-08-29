@@ -81,7 +81,13 @@ const orderSchema = new mongoose.Schema(
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      required: false, // null/absent for guest checkout (no account)
+      default: null,
+    },
+    // True when this order was placed without a buyer account.
+    isGuestOrder: {
+      type: Boolean,
+      default: false,
     },
     suborders: [suborderSchema],
     items: [orderItemSchema],

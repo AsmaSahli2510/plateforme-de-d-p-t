@@ -203,13 +203,29 @@ const ProductCard = ({ product, sellerOffer }) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (!currentUser) {
-      toast.error(t("productCard.cart.loginRequired"));
+    if (stock <= 0) {
+      toast.error(t("productCard.cart.outOfStock"));
       return;
     }
 
-    if (stock <= 0) {
-      toast.error(t("productCard.cart.outOfStock"));
+    // Guests don't have an account, so their cart lives only in the browser
+    // (persisted locally, same as a logged-in buyer's cart otherwise).
+    if (!currentUser) {
+      dispatch(
+        addCartItem({
+          _id: `guest-${product._id}-${sellerId}-${Date.now()}`,
+          productId: {
+            ...product,
+            price: parseFloat(newPrice),
+            stock,
+          },
+          sellerId: sellerOffer?.sellerId,
+          price: parseFloat(newPrice),
+          stock,
+          quantity: 1,
+        })
+      );
+      toast.success(t("productCard.cart.success"));
       return;
     }
 
@@ -221,8 +237,6 @@ const ProductCard = ({ product, sellerOffer }) => {
         quantity: 1,
         price: parseFloat(newPrice),
       };
-      // Console log the request body
-      console.log("Request body for add to cart:", requestBody);
 
       const response = await axios.post(`${CART_API_URL}/add`, requestBody);
 
@@ -231,14 +245,6 @@ const ProductCard = ({ product, sellerOffer }) => {
       if (!newItem || !newItem._id) {
         throw new Error("Invalid cart item response");
       }
-      console.log("Added item to cart:", {
-        product: {
-          id: product._id,
-          name: product.name, 
-          
-        },
-        price: parseFloat(newPrice),
-      });
 
       dispatch(
         addCartItem({

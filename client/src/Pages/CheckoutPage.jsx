@@ -25,6 +25,8 @@ const CheckoutPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState(null);
+  const [prefillLoaded, setPrefillLoaded] = useState(!currentUser);
   const [activeStep, setActiveStep] = useState(1);
   const [formData, setFormData] = useState({
     firstName: "",
@@ -106,13 +108,70 @@ const CheckoutPage = () => {
   };
 
   useEffect(() => {
-    if (!currentUser) {
-      navigate("/login?redirect=checkout");
-    }
+    // Guests are allowed to check out without an account; we only redirect
+    // away if the cart is empty.
     if (!orderPlaced && cartItems.length === 0) {
       navigate("/cart");
     }
-  }, [currentUser, cartItems, navigate, orderPlaced]);
+  }, [cartItems, navigate, orderPlaced]);
+
+  // Prefill personal + shipping info for logged-in buyers from their most
+  // recent order (falls back to their profile if they've never ordered
+  // before). Guests always start with a blank form.
+  useEffect(() => {
+    if (!currentUser) {
+      setPrefillLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    const loadPrefill = async () => {
+      try {
+        const { data } = await axios.get(
+          `http://localhost:8000/api/orders/user/${currentUser.id}/last-checkout-info`
+        );
+        if (cancelled) return;
+        const info = data.shippingInfo;
+        setFormData((prev) => ({
+          ...prev,
+          firstName: info.firstName || prev.firstName,
+          lastName: info.lastName || prev.lastName,
+          phone: info.phone || prev.phone,
+          email: info.email || prev.email,
+          street: info.address?.street || prev.street,
+          apartment: info.address?.apartment || prev.apartment,
+          city: info.address?.city || prev.city,
+          postalCode: info.address?.postalCode || prev.postalCode,
+          governorate: info.address?.governorate || prev.governorate,
+          deliveryInstructions:
+            info.address?.deliveryInstructions || prev.deliveryInstructions,
+          deliveryMethod: data.deliveryMethod || prev.deliveryMethod,
+        }));
+      } catch (error) {
+        // No previous order (404) or a transient error — fall back to
+        // whatever basic profile info we already have (email/phone), and
+        // let the user fill in the rest.
+        if (!cancelled) {
+          setFormData((prev) => ({
+            ...prev,
+            firstName: currentUser.name?.split(" ")[0] || prev.firstName,
+            lastName:
+              currentUser.name?.split(" ").slice(1).join(" ") ||
+              prev.lastName,
+            email: currentUser.email || prev.email,
+            phone: currentUser.phoneNumber || prev.phone,
+          }));
+        }
+      } finally {
+        if (!cancelled) setPrefillLoaded(true);
+      }
+    };
+
+    loadPrefill();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -143,7 +202,9 @@ const CheckoutPage = () => {
     setLoading(true);
     try {
       const orderData = {
-        userId: currentUser.id,
+        // Guests check out with no account: userId is simply omitted, and
+        // the server treats the order as a guest order.
+        ...(currentUser ? { userId: currentUser.id } : {}),
         items: cartItems.map((item) => ({
           productId: item.productId._id,
           sellerId: item.sellerId._id,
@@ -191,8 +252,13 @@ const CheckoutPage = () => {
 
       dispatch(clearCart());
       setOrderPlaced(true);
+      setPlacedOrder(response.data.order);
 
-      navigate(`/trackOrder/${response.data.order._id}`);
+      if (currentUser) {
+        navigate(`/trackOrder/${response.data.order._id}`);
+      }
+      // Guests stay on this page and see the confirmation screen below —
+      // they get an email confirmation but no order tracking/history access.
     } catch (error) {
       console.error(
         "Order submission error:",
@@ -204,6 +270,43 @@ const CheckoutPage = () => {
       setLoading(false);
     }
   };
+
+  // Guest confirmation screen: guests don't get a tracking page, just a
+  // confirmation here and an email with the order details.
+  if (orderPlaced && placedOrder && !currentUser) {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="min-h-screen bg-gray-50 py-16 px-4 sm:px-6 flex items-center justify-center">
+        <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center">
+          <IoMdCheckmarkCircleOutline className="text-6xl text-green-500 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-gray-800 mb-2">
+            {t("checkout.success.orderPlaced")}
+          </h1>
+          <p className="text-gray-500 mb-1">
+            Order #{placedOrder._id}
+          </p>
+          <p className="text-gray-500 mb-6">
+            We've sent the details to {formData.email}. Since you checked
+            out as a guest, you won't be able to track this order online —
+            keep an eye on your inbox.
+          </p>
+          <Link to="/" className="btn btn-primary">
+            Continue shopping
+          </Link>
+        </div>
+      </motion.div>
+    );
+  }
+
+  if (!prefillLoaded) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <span className="loading loading-spinner loading-lg text-purple-600"></span>
+      </div>
+    );
+  }
 
   return (
     <motion.div

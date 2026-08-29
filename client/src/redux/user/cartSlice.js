@@ -21,6 +21,10 @@ const cartSlice = createSlice({
         price: action.payload.price || 0,
         stock: action.payload.stock || 0,
         quantity: action.payload.quantity || 1,
+        inStock:
+          action.payload.inStock !== undefined
+            ? action.payload.inStock
+            : (action.payload.stock || 0) > 0,
       };
       const existingItemIndex = state.items.findIndex(
         (item) =>

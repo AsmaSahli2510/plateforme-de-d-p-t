@@ -141,23 +141,46 @@ const ProductDetailsPage = () => {
   };
 
   const handleAddToCart = async () => {
-    if (!currentUser) {
-      toast.error(t("product.mustLogin"));
-      return;
-    }
-
     if (!currentSeller?.stock || currentSeller.stock < quantity) {
       toast.error(t("product.outOfStock"));
       return;
     }
 
-    try {
-      const priceToUse = currentSeller.hasActivePromotion
-        ? currentSeller.promotions.find(
-            (p) => p.promotionId._id === currentSeller.activePromotion._id
-          )?.newPrice
-        : currentSeller.price;
+    const priceToUse = currentSeller.hasActivePromotion
+      ? currentSeller.promotions.find(
+          (p) => p.promotionId._id === currentSeller.activePromotion._id
+        )?.newPrice
+      : currentSeller.price;
 
+    // Guests don't have an account, so their cart lives only in the browser
+    // (it's persisted locally and merged/checked out the same way as a
+    // logged-in buyer's cart).
+    if (!currentUser) {
+      dispatch(
+        addCartItem({
+          _id: `guest-${product._id}-${currentSeller?.sellerId._id}-${Date.now()}`,
+          productId: {
+            ...product,
+            price: priceToUse,
+            stock: currentSeller?.stock || product.stock,
+          },
+          sellerId: currentSeller?.sellerId,
+          price: priceToUse,
+          stock: currentSeller?.stock || product.stock,
+          quantity,
+          variantId: selectedVariant?._id,
+        })
+      );
+
+      toast.success(t("product.addedToCart"), {
+        position: "bottom-right",
+        className: "!bg-green-50 !text-green-700",
+        icon: <BsCheckCircleFill className="text-green-500" />,
+      });
+      return;
+    }
+
+    try {
       const response = await axios.post(`${API_URL}/cart/add`, {
         userId: currentUser.id,
         productId: product._id,

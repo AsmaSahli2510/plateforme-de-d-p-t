@@ -66,8 +66,10 @@ const CartPage = () => {
       };
       fetchCart();
     } else {
+      // Guests have no server-side cart to fetch — their items already live
+      // in (persisted) Redux state from adding-to-cart, so we just use
+      // that as-is instead of wiping it.
       setLoading(false);
-      dispatch(setCart([]));
       setError(null);
     }
   }, [currentUser, dispatch, t]);
@@ -75,9 +77,11 @@ const CartPage = () => {
   const handleRemoveItem = async (itemId) => {
     setRemovingItem(itemId);
     try {
-      await axios.delete(`${API_URL}/item`, {
-        data: { userId: currentUser.id, itemId },
-      });
+      if (currentUser?.id) {
+        await axios.delete(`${API_URL}/item`, {
+          data: { userId: currentUser.id, itemId },
+        });
+      }
       dispatch(removeItem(itemId));
       toast.success(t("cart.product.remove"));
     } catch (err) {
@@ -99,14 +103,18 @@ const CartPage = () => {
 
     setUpdatingQuantity(itemId);
     try {
-      const response = await axios.put(`${API_URL}/item/quantity`, {
-        userId: currentUser.id,
-        itemId,
-        quantity,
-      });
+      if (currentUser?.id) {
+        const response = await axios.put(`${API_URL}/item/quantity`, {
+          userId: currentUser.id,
+          itemId,
+          quantity,
+        });
+        dispatch(updateItemQuantity({ itemId, quantity }));
+        toast.success(t("cart.product.quantity"));
+        return response.data.cart;
+      }
       dispatch(updateItemQuantity({ itemId, quantity }));
       toast.success(t("cart.product.quantity"));
-      return response.data.cart;
     } catch (err) {
       toast.error(
         err.response?.data?.message || t("cart.errors.quantityError")
@@ -121,7 +129,9 @@ const CartPage = () => {
     if (!window.confirm(t("cart.errors.clearConfirm"))) return;
 
     try {
-      await axios.delete(API_URL, { data: { userId: currentUser.id } });
+      if (currentUser?.id) {
+        await axios.delete(API_URL, { data: { userId: currentUser.id } });
+      }
       dispatch(clearCart());
       toast.success(t("cart.clearCart"));
     } catch (err) {
