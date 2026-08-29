@@ -93,7 +93,7 @@ const orderSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ["cod", "credit", "stripe"],
+      enum: ["cod"],
       default: "cod",
     },
     subtotal: {

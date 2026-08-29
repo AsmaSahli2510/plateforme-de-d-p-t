@@ -3,6 +3,9 @@ const Category = require("../models/Category");
 const { User } = require("../models/User");
 const { uploadToCloudinary, cloudinary } = require("../utils/uploadsImages");
 const mongoose = require("mongoose");
+const {
+  deactivateExpiredPromotions,
+} = require("../utils/promotionCleanup");
 
 // Helper function to process images
 const processImages = async (files) => {
@@ -43,6 +46,7 @@ const transformProductData = (product) => {
 // Get all products
 exports.getAllProducts = async (req, res) => {
   try {
+    await deactivateExpiredPromotions();
     const products = await Product.find()
       .populate("sellers.sellerId")
       .populate("sellers.tags")
@@ -69,6 +73,7 @@ exports.getAllProducts = async (req, res) => {
 
 exports.getProductById = async (req, res) => {
   try {
+    await deactivateExpiredPromotions();
     const { id } = req.params;
     const { seller } = req.query; // Extract sellerId from query parameter
 
@@ -653,6 +658,7 @@ exports.deleteProductImage = async (req, res) => {
 // Search products by reference or name
 exports.searchProducts = async (req, res) => {
   try {
+    await deactivateExpiredPromotions();
     const {
       q = "",
       category = "",
@@ -1011,6 +1017,7 @@ exports.getSuggestions = async (req, res) => {
 // Get products by seller ID
 exports.getProductsBySellers = async (req, res) => {
   try {
+    await deactivateExpiredPromotions();
     const { id: sellerId } = req.params;
     const { page = 1, limit = 10, search = "" } = req.query;
 
@@ -1103,6 +1110,7 @@ exports.getProductsBySellers = async (req, res) => {
 // Get products filtered by category structure
 exports.getProductsByCategory = async (req, res) => {
   try {
+    await deactivateExpiredPromotions();
     const { categoryDetails, group, item } = req.query;
     const query = {};
 
@@ -1172,6 +1180,7 @@ exports.getProductsByCategory = async (req, res) => {
 // Get products by seller
 exports.getProductsBySeller = async (req, res) => {
   try {
+    await deactivateExpiredPromotions();
     const { sellerId } = req.params;
 
     // Validate sellerId

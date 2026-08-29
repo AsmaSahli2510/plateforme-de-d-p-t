@@ -103,7 +103,7 @@ const DashOverview = () => {
         .map(order => ({
           id: order.orderId,
           customer: order.buyer.name,
-          amount: `$${order.suborder.subtotal.toFixed(2)}`,
+          amount: `${order.suborder.subtotal.toFixed(2)} TND`,
           status: order.suborder.status,
           date: format(new Date(order.createdAt), 'MMM d, yyyy')
         }));
@@ -213,7 +213,7 @@ const DashOverview = () => {
           <div className="flex justify-between">
             <div>
               <p className="text-sm font-medium text-gray-500">Total Revenue</p>
-              <p className="text-2xl font-bold mt-1">${stats.totalRevenue.toFixed(2)}</p>
+              <p className="text-2xl font-bold mt-1">{stats.totalRevenue.toFixed(2)} TND</p>
               <div className={`flex items-center mt-2 text-sm ${stats.revenueChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                 {stats.revenueChange >= 0 ? <FaArrowUp className="mr-1" /> : <FaArrowDown className="mr-1" />}
                 {Math.abs(stats.revenueChange)}% from last period
@@ -381,7 +381,7 @@ const DashOverview = () => {
                 </span>
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                ${product.price.toFixed(2)}
+                {product.price.toFixed(2)} TND
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                 {product.stock}

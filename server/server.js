@@ -7,6 +7,8 @@ const jwt = require("jsonwebtoken");
 require("dotenv").config();
 require("./config/mongoose");
 
+const { deactivateExpiredPromotions } = require("./utils/promotionCleanup");
+
 const port = process.env.PORT || 8000;
 
 // CORS configuration
@@ -38,7 +40,7 @@ const productTagRoutes = require("./routes/productTag.routes");
 const cartRoutes = require("./routes/Cart.routes");
 const orderRoutes = require("./routes/Order.routes");
 const wishlistRoutes = require("./routes/Wishlist.routes");
-const paymenetRoutes = require("./routes/payment.routes");
+// Payments are cash-on-delivery only now; Stripe integration has been removed.
 app.use("/uploads", express.static("uploads"));
 
 app.use("/api/promotions", promotionRoutes);
@@ -48,7 +50,6 @@ app.use("/api/product-tags", productTagRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/wishlist", wishlistRoutes);
-app.use("/api/payments", paymenetRoutes);
 
 const METABASE_SITE_URL = "http://localhost:3000";
 const METABASE_SECRET_KEY =
@@ -108,3 +109,8 @@ app.use((err, req, res, next) => {
 
 // Start the server
 app.listen(port, () => console.log(`🚀 Server running on port: ${port}`));
+
+// Deactivate expired promotions (and revert affected products back to their
+// normal, non-promoted state) on startup, then every 5 minutes.
+deactivateExpiredPromotions();
+setInterval(deactivateExpiredPromotions, 5 * 60 * 1000);

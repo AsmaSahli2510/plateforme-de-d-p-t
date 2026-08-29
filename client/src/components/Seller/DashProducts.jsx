@@ -295,7 +295,7 @@ const DashProducts = () => {
                             )}
                           </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        ${sellerInfo?.price?.toFixed(2)}
+                        {sellerInfo?.price?.toFixed(2)} TND
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {sellerInfo?.stock}

@@ -224,7 +224,7 @@ const Header = () => {
                               {t("header.qty")}: {item.quantity}
                             </span>
                             <span className="text-sm font-bold text-purple-600">
-                              ${(item.price * item.quantity).toFixed(2)}
+                              {(item.price * item.quantity).toFixed(2)} TND
                             </span>
                           </div>
                         </div>
@@ -250,7 +250,7 @@ const Header = () => {
                         {t("header.subtotal")}:
                       </span>
                       <span className="font-bold text-purple-600">
-                        ${cartTotal}
+                        {cartTotal} TND
                       </span>
                     </div>
                     <button

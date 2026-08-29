@@ -187,8 +187,8 @@ const OrderTrackingPage = () => {
                             t("orderTracking.seller")}
                         </h3>
                         <p className="text-sm text-gray-500">
-                          {suborder.items.length} {t("orderTracking.items")} • $
-                          {suborder.subtotal.toFixed(2)}
+                          {suborder.items.length} {t("orderTracking.items")} •{" "}
+                          {suborder.subtotal.toFixed(2)} TND
                         </p>
                       </div>
                     </div>
@@ -286,10 +286,10 @@ const OrderTrackingPage = () => {
                                       {item.quantity}
                                     </p>
                                     <p className="text-sm font-medium mt-1">
-                                      ${item.price.toFixed(2)}
+                                      {item.price.toFixed(2)} TND
                                       {item.promotion && (
                                         <span className="text-xs text-gray-500 line-through ml-2">
-                                          ${item.promotion.oldPrice.toFixed(2)}
+                                          {item.promotion.oldPrice.toFixed(2)} TND
                                         </span>
                                       )}
                                     </p>
@@ -322,7 +322,7 @@ const OrderTrackingPage = () => {
                                   {t("orderTracking.subtotal")}
                                 </span>
                                 <span className="font-medium">
-                                  ${suborder.subtotal.toFixed(2)}
+                                  {suborder.subtotal.toFixed(2)} TND
                                 </span>
                               </div>
                               <div className="flex justify-between">
@@ -330,19 +330,13 @@ const OrderTrackingPage = () => {
                                   {t("orderTracking.shipping")}
                                 </span>
                                 <span className="font-medium">
-                                  {order.shipping === 0 ? (
-                                    <span className="text-green-600">
-                                      {t("orderTracking.free")}
-                                    </span>
-                                  ) : (
-                                    `$${order.shipping.toFixed(2)}`
-                                  )}
+                                  {order.shipping.toFixed(2)} TND
                                 </span>
                               </div>
                               <div className="flex justify-between font-bold border-t border-gray-200 pt-2 mt-2">
                                 <span>{t("orderTracking.subtotal")}</span>
                                 <span className="text-purple-600">
-                                  ${suborder.subtotal.toFixed(2)}
+                                  {suborder.subtotal.toFixed(2)} TND
                                 </span>
                               </div>
                             </div>
@@ -509,7 +503,7 @@ const OrderTrackingPage = () => {
                     {t("orderTracking.subtotal")}
                   </span>
                   <span className="font-medium">
-                    ${order.subtotal.toFixed(2)}
+                    {order.subtotal.toFixed(2)} TND
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -517,25 +511,19 @@ const OrderTrackingPage = () => {
                     {t("orderTracking.shipping")}
                   </span>
                   <span className="font-medium">
-                    {order.shipping === 0 ? (
-                      <span className="text-green-600">
-                        {t("orderTracking.free")}
-                      </span>
-                    ) : (
-                      `$${order.shipping.toFixed(2)}`
-                    )}
+                    {order.shipping.toFixed(2)} TND
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">
                     {t("orderTracking.tax")}
                   </span>
-                  <span className="font-medium">${order.tax.toFixed(2)}</span>
+                  <span className="font-medium">{order.tax.toFixed(2)} TND</span>
                 </div>
                 <div className="flex justify-between text-lg font-bold border-t border-gray-100 pt-3 mt-2">
                   <span>{t("orderTracking.total")}</span>
                   <span className="text-purple-600">
-                    ${order.total.toFixed(2)}
+                    {order.total.toFixed(2)} TND
                   </span>
                 </div>
               </div>

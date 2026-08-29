@@ -565,7 +565,7 @@ const handleAddSubcategoryToExisting = async (categoryId, subcategoryData) => {
                             <div>
                               <span className="text-xs text-yellow-600">Current Price:</span>
                               <p className="font-medium">
-                                ${selectedExistingProduct.sellers.find(s => s.sellerId.toString() === currentUser?.id).price}
+                                {selectedExistingProduct.sellers.find(s => s.sellerId.toString() === currentUser?.id).price} TND
                               </p>
                             </div>
                             <div>
@@ -644,7 +644,7 @@ const handleAddSubcategoryToExisting = async (categoryId, subcategoryData) => {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Your Price*</label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500">$</span>
+                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 text-sm font-medium">TND</span>
                 <input
                   type="number"
                   name="price"
@@ -655,7 +655,7 @@ const handleAddSubcategoryToExisting = async (categoryId, subcategoryData) => {
                   })}
                   min="0.01"
                   step="0.01"
-                  className="w-full pl-8 px-4 py-2 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
+                  className="w-full pl-14 px-4 py-2 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
                   required
                 />
               </div>

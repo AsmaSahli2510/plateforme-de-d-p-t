@@ -1,0 +1,1525 @@
+diff --git a/client/src/Pages/CartPage.jsx b/client/src/Pages/CartPage.jsx
+index f1a82a4..6c55039 100644
+--- a/client/src/Pages/CartPage.jsx
++++ b/client/src/Pages/CartPage.jsx
+@@ -134,7 +134,7 @@ const CartPage = () => {
+     (sum, item) => sum + item.price * item.quantity,
+     0
+   );
+-  const shipping = subtotal > 50 ? 0 : 5.99;
++  const shipping = 8; // Flat delivery fee (cash on delivery)
+   const tax = subtotal * 0.19;
+   const total = (subtotal + shipping + tax).toFixed(2);
+ 
+@@ -323,10 +323,10 @@ const CartPage = () => {
+ 
+                         <div className="mt-auto pt-2 flex items-end justify-between">
+                           <div className="text-base font-bold text-gray-800">
+-                            ${item.price.toFixed(2)}
++                            {item.price.toFixed(2)} TND
+                             {item.promotion && (
+                               <span className="text-xs text-gray-500 line-through ml-2">
+-                                ${item.promotion.oldPrice.toFixed(2)}
++                                {item.promotion.oldPrice.toFixed(2)} TND
+                               </span>
+                             )}
+                           </div>
+@@ -389,7 +389,7 @@ const CartPage = () => {
+                         {t("cart.product.itemTotal")}
+                       </span>
+                       <span className="font-medium">
+-                        ${(item.price * item.quantity).toFixed(2)}
++                        {(item.price * item.quantity).toFixed(2)} TND
+                       </span>
+                     </div>
+                   </motion.div>
+@@ -409,31 +409,25 @@ const CartPage = () => {
+                     <span className="text-gray-600">
+                       {t("cart.orderSummary.subtotal")}
+                     </span>
+-                    <span className="font-medium">${subtotal.toFixed(2)}</span>
++                    <span className="font-medium">{subtotal.toFixed(2)} TND</span>
+                   </div>
+                   <div className="flex justify-between">
+                     <span className="text-gray-600">
+                       {t("cart.orderSummary.shipping")}
+                     </span>
+                     <span className="font-medium">
+-                      {shipping === 0 ? (
+-                        <span className="text-green-600">
+-                          {t("cart.orderSummary.freeShipping")}
+-                        </span>
+-                      ) : (
+-                        `$${shipping.toFixed(2)}`
+-                      )}
++                      {shipping.toFixed(2)} TND
+                     </span>
+                   </div>
+                   <div className="flex justify-between">
+                     <span className="text-gray-600">
+                       {t("cart.orderSummary.tax")}
+                     </span>
+-                    <span className="font-medium">${tax.toFixed(2)}</span>
++                    <span className="font-medium">{tax.toFixed(2)} TND</span>
+                   </div>
+                   <div className="border-t border-gray-100 pt-4 flex justify-between text-lg font-bold">
+                     <span>{t("cart.orderSummary.total")}</span>
+-                    <span className="text-purple-600">${total}</span>
++                    <span className="text-purple-600">{total} TND</span>
+                   </div>
+                 </div>
+ 
+diff --git a/client/src/Pages/CheckoutPage.jsx b/client/src/Pages/CheckoutPage.jsx
+index 28761e2..3e535b9 100644
+--- a/client/src/Pages/CheckoutPage.jsx
++++ b/client/src/Pages/CheckoutPage.jsx
+@@ -5,7 +5,6 @@ import {
+   FaChevronLeft,
+   FaChevronRight,
+   FaMapMarkerAlt,
+-  FaRegCreditCard,
+   FaMoneyBillWave,
+ } from "react-icons/fa";
+ import { IoMdCheckmarkCircleOutline } from "react-icons/io";
+@@ -14,27 +13,16 @@ import axios from "axios";
+ import { toast } from "react-toastify";
+ import { clearCart } from "../redux/user/cartSlice";
+ import { useTranslation } from "react-i18next";
+-import { loadStripe } from "@stripe/stripe-js";
+-import {
+-  Elements,
+-  CardElement,
+-  useStripe,
+-  useElements,
+-} from "@stripe/react-stripe-js";
+ 
+-// Initialize Stripe with publishable key
++// Flat delivery fee (cash on delivery only, no other payment method).
++const DELIVERY_FEE_TND = 8;
+ 
+-const stripePromise = loadStripe(
+-  "pk_test_51RXB8eR0JuzwW2NjHpnGlvorMUFn3PHqq57fFASeLWm7jL4oT4CdvOYRfVJdEgNNscQmkwXA0TXAAOA14ifTEfzn00FulqPdkB"
+-);
+ const CheckoutPage = () => {
+   const { t } = useTranslation();
+   const { currentUser } = useSelector((state) => state.user);
+   const cartItems = useSelector((state) => state.cart?.items || []);
+   const dispatch = useDispatch();
+   const navigate = useNavigate();
+-  const stripe = useStripe();
+-  const elements = useElements();
+   const [loading, setLoading] = useState(false);
+   const [orderPlaced, setOrderPlaced] = useState(false);
+   const [activeStep, setActiveStep] = useState(1);
+@@ -53,8 +41,6 @@ const CheckoutPage = () => {
+     paymentMethod: "cod",
+     agreeTerms: false,
+   });
+-  const [cardError, setCardError] = useState(null);
+-  const [clientSecret, setClientSecret] = useState("");
+ 
+   // Tunisian governorates
+   const governorates = [
+@@ -89,14 +75,8 @@ const CheckoutPage = () => {
+     (sum, item) => sum + item.price * item.quantity,
+     0
+   );
+-  const shipping =
+-    formData.deliveryMethod === "pickup"
+-      ? 0
+-      : formData.deliveryMethod === "express"
+-      ? 9.99
+-      : subtotal > 50
+-      ? 0
+-      : 5.99;
++  // Flat delivery fee, cash on delivery only.
++  const shipping = DELIVERY_FEE_TND;
+   const tax = subtotal * 0.19;
+   const total = (subtotal + shipping + tax).toFixed(2);
+ 
+@@ -119,40 +99,12 @@ const CheckoutPage = () => {
+       case 3:
+         return formData.deliveryMethod.trim();
+       case 4:
+-        return (
+-          formData.paymentMethod.trim() &&
+-          (formData.paymentMethod !== "stripe" || (stripe && elements))
+-        );
++        return formData.agreeTerms;
+       default:
+         return false;
+     }
+   };
+ 
+-  // Debug active step
+-  useEffect(() => {
+-    console.log("Active Step:", activeStep);
+-  }, [activeStep]);
+-
+-  // Debug button disabled conditions
+-  useEffect(() => {
+-    if (activeStep === 4) {
+-      console.log("Place Order Button Disabled Conditions:", {
+-        loading,
+-        agreeTerms: formData.agreeTerms,
+-        isStripe: formData.paymentMethod === "stripe",
+-        stripeInitialized: !!stripe,
+-        clientSecretExists: !!clientSecret,
+-      });
+-    }
+-  }, [
+-    activeStep,
+-    loading,
+-    formData.agreeTerms,
+-    formData.paymentMethod,
+-    stripe,
+-    clientSecret,
+-  ]);
+-
+   useEffect(() => {
+     if (!currentUser) {
+       navigate("/login?redirect=checkout");
+@@ -162,69 +114,12 @@ const CheckoutPage = () => {
+     }
+   }, [currentUser, cartItems, navigate, orderPlaced]);
+ 
+-  // Create payment intent
+-  useEffect(() => {
+-    console.log("Payment Intent useEffect Conditions:", {
+-      paymentMethod: formData.paymentMethod,
+-      activeStep,
+-      clientSecret,
+-      step4Valid: validateStep(4),
+-    });
+-    if (
+-      formData.paymentMethod === "stripe" &&
+-      activeStep === 4 &&
+-      !clientSecret &&
+-      validateStep(4)
+-    ) {
+-      createPaymentIntent();
+-    }
+-  }, [formData.paymentMethod, activeStep, clientSecret]);
+-
+-  const createPaymentIntent = async () => {
+-    console.log(
+-      "Starting createPaymentIntent with amount:",
+-      Math.round(total * 100)
+-    );
+-    try {
+-      const response = await axios.post(
+-        "http://localhost:8000/api/payments/create-payment-intent",
+-        {
+-          amount: Math.round(total * 100, 0),
+-          currency: "usd",
+-        }
+-      );
+-      console.log("Payment Intent API Response:", response.data);
+-      if (response.data.clientSecret) {
+-        setClientSecret(response.data.clientSecret);
+-        console.log("clientSecret set to:", response.data.clientSecret);
+-      } else {
+-        console.error("No clientSecret in response:", response.data);
+-        toast.error("Failed to initialize payment: No clientSecret returned");
+-      }
+-    } catch (error) {
+-      console.error(
+-        "Error creating payment intent:",
+-        error.message,
+-        error.response?.data
+-      );
+-      toast.error(
+-        error.response?.data?.message ||
+-          t("checkout.errors.paymentIntentError") ||
+-          "Failed to initialize payment"
+-      );
+-    }
+-  };
+-
+   const handleInputChange = (e) => {
+     const { name, value, type, checked } = e.target;
+-    console.log("Input Change:", { name, value, checked });
+     setFormData({
+       ...formData,
+       [name]: type === "checkbox" ? checked : value,
+     });
+-    if (name === "paymentMethod" && value !== "stripe") {
+-      setClientSecret("");
+-    }
+   };
+ 
+   const handleNextStep = () => {
+@@ -236,7 +131,6 @@ const CheckoutPage = () => {
+   const handlePrevStep = () => {
+     if (activeStep > 1) {
+       setActiveStep(activeStep - 1);
+-      setClientSecret("");
+     }
+   };
+ 
+@@ -248,58 +142,6 @@ const CheckoutPage = () => {
+ 
+     setLoading(true);
+     try {
+-      let paymentResult = null;
+-
+-      if (formData.paymentMethod === "stripe") {
+-        if (!stripe || !elements || !clientSecret) {
+-          toast.error(t("checkout.errors.stripeNotLoaded"));
+-          setLoading(false);
+-          return;
+-        }
+-
+-        const { error, paymentIntent } = await stripe.confirmCardPayment(
+-          clientSecret,
+-          {
+-            payment_method: {
+-              card: elements.getElement(CardElement),
+-              billing_details: {
+-                name: `${formData.firstName} ${formData.lastName}`,
+-                email: formData.email,
+-                phone: formData.phone,
+-                address: {
+-                  line1: formData.street,
+-                  line2: formData.apartment || "",
+-                  city: formData.city,
+-                  postal_code: formData.postalCode || "",
+-                  state: formData.governorate,
+-                  country: "TN",
+-                },
+-              },
+-            },
+-          }
+-        );
+-
+-        if (error) {
+-          setCardError(error.message);
+-          toast.error(error.message);
+-          setLoading(false);
+-          return;
+-        }
+-
+-        if (paymentIntent.status === "succeeded") {
+-          paymentResult = {
+-            id: paymentIntent.id,
+-            status: paymentIntent.status,
+-            amount: paymentIntent.amount / 100,
+-            currency: paymentIntent.currency,
+-          };
+-        } else {
+-          toast.error(t("checkout.errors.paymentFailed"));
+-          setLoading(false);
+-          return;
+-        }
+-      }
+-
+       const orderData = {
+         userId: currentUser.id,
+         items: cartItems.map((item) => ({
+@@ -324,12 +166,11 @@ const CheckoutPage = () => {
+           },
+         },
+         deliveryMethod: formData.deliveryMethod,
+-        paymentMethod: formData.paymentMethod,
++        paymentMethod: "cod",
+         subtotal,
+         shipping,
+         tax,
+         total,
+-        paymentResult,
+       };
+ 
+       console.log("Submitting Order Data:", orderData); // Debug log
+@@ -364,22 +205,6 @@ const CheckoutPage = () => {
+     }
+   };
+ 
+-  const cardElementOptions = {
+-    style: {
+-      base: {
+-        fontSize: "16px",
+-        color: "#424770",
+-        "::placeholder": {
+-          color: "#aab7c4",
+-        },
+-      },
+-      invalid: {
+-        color: "#9e2146",
+-      },
+-    },
+-    hidePostalCode: true,
+-  };
+-
+   return (
+     <motion.div
+       initial={{ opacity: 0 }}
+@@ -638,13 +463,13 @@ const CheckoutPage = () => {
+                 </h2>
+ 
+                 <div className="space-y-4">
+-                  <label className="flex items-start p-4 border border-gray-200 rounded-lg cursor-pointer hover:border-purple-500 has-[:checked]:border-purple-500 has-[:checked]:bg-purple-50">
++                  <label className="flex items-start p-4 border border-purple-500 bg-purple-50 rounded-lg">
+                     <input
+                       type="radio"
+                       name="deliveryMethod"
+                       value="standard"
+-                      checked={formData.deliveryMethod === "standard"}
+-                      onChange={handleInputChange}
++                      checked
++                      readOnly
+                       className="mt-0.5 mr-3 text-purple-600 focus:ring-purple-500"
+                     />
+                     <div className="flex-1">
+@@ -653,9 +478,7 @@ const CheckoutPage = () => {
+                           {t("checkout.deliveryMethod.standard")}
+                         </span>
+                         <span className="font-bold">
+-                          {subtotal > 50
+-                            ? t("checkout.orderSummary.free")
+-                            : "$5.99"}
++                          {DELIVERY_FEE_TND} TND
+                         </span>
+                       </div>
+                       <p className="text-sm text-gray-500 mt-1">
+@@ -663,28 +486,6 @@ const CheckoutPage = () => {
+                       </p>
+                     </div>
+                   </label>
+-
+-                  <label className="flex items-start p-4 border border-gray-200 rounded-lg cursor-pointer hover:border-purple-500 has-[:checked]:border-purple-500 has-[:checked]:bg-purple-50">
+-                    <input
+-                      type="radio"
+-                      name="deliveryMethod"
+-                      value="express"
+-                      checked={formData.deliveryMethod === "express"}
+-                      onChange={handleInputChange}
+-                      className="mt-0.5 mr-3 text-purple-600 focus:ring-purple-500"
+-                    />
+-                    <div className="flex-1">
+-                      <div className="flex justify-between">
+-                        <span className="font-medium">
+-                          {t("checkout.deliveryMethod.express")}
+-                        </span>
+-                        <span className="font-bold">$9.99</span>
+-                      </div>
+-                      <p className="text-sm text-gray-500 mt-1">
+-                        {t("checkout.deliveryMethod.expressDescription")}
+-                      </p>
+-                    </div>
+-                  </label>
+                 </div>
+               </motion.div>
+             )}
+@@ -699,13 +500,13 @@ const CheckoutPage = () => {
+                 </h2>
+ 
+                 <div className="space-y-4">
+-                  <label className="flex items-start p-4 border border-gray-200 rounded-lg cursor-pointer hover:border-purple-500 has-[:checked]:border-purple-500 has-[:checked]:bg-purple-50">
++                  <label className="flex items-start p-4 border border-purple-500 bg-purple-50 rounded-lg">
+                     <input
+                       type="radio"
+                       name="paymentMethod"
+                       value="cod"
+-                      checked={formData.paymentMethod === "cod"}
+-                      onChange={handleInputChange}
++                      checked
++                      readOnly
+                       className="mt-0.5 mr-3 text-purple-600 focus:ring-purple-500"
+                     />
+                     <div className="flex-1">
+@@ -721,53 +522,6 @@ const CheckoutPage = () => {
+                     </div>
+                   </label>
+ 
+-                  <label className="flex items-start p-4 border border-gray-200 rounded-lg cursor-pointer hover:border-purple-500 has-[:checked]:border-purple-500 has-[:checked]:bg-purple-50">
+-                    <input
+-                      type="radio"
+-                      name="paymentMethod"
+-                      value="stripe"
+-                      checked={formData.paymentMethod === "stripe"}
+-                      onChange={handleInputChange}
+-                      className="mt-0.5 mr-3 text-purple-600 focus:ring-purple-500"
+-                    />
+-                    <div className="flex-1">
+-                      <div className="flex items-center gap-3">
+-                        <FaRegCreditCard className="text-blue-600 text-xl" />
+-                        <span className="font-medium">
+-                          {t("checkout.paymentMethod.stripe")}
+-                        </span>
+-                      </div>
+-                      <p className="text-sm text-gray-500 mt-1 ml-8">
+-                        {t("checkout.paymentMethod.stripeDescription")}
+-                      </p>
+-                      {formData.paymentMethod === "stripe" && (
+-                        <div className="mt-4 ml-8">
+-                          <CardElement
+-                            options={cardElementOptions}
+-                            onChange={(event) => {
+-                              setCardError(
+-                                event.error ? event.error.message : null
+-                              );
+-                            }}
+-                          />
+-                          {cardError && (
+-                            <p className="text-red-500 text-sm mt-2">
+-                              {cardError}
+-                            </p>
+-                          )}
+-                          {!clientSecret &&
+-                            formData.paymentMethod === "stripe" && (
+-                              <p className="text-yellow-600 text-sm mt-2">
+-                                {t(
+-                                  "checkout.paymentMethod.initializingPayment"
+-                                )}
+-                              </p>
+-                            )}
+-                        </div>
+-                      )}
+-                    </div>
+-                  </label>
+-
+                   <div className="mt-6">
+                     <label className="flex items-start">
+                       <input
+@@ -823,12 +577,7 @@ const CheckoutPage = () => {
+               ) : (
+                 <button
+                   onClick={handleSubmitOrder}
+-                  disabled={
+-                    loading ||
+-                    !formData.agreeTerms ||
+-                    (formData.paymentMethod === "stripe" &&
+-                      (!stripe || !clientSecret))
+-                  }
++                  disabled={loading || !formData.agreeTerms}
+                   className="btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
+                   {loading ? (
+                     <span className="loading loading-spinner"></span>
+@@ -870,7 +619,7 @@ const CheckoutPage = () => {
+                         {t("checkout.orderSummary.quantity")}: {item.quantity}
+                       </p>
+                       <p className="text-sm font-bold mt-1">
+-                        ${(item.price * item.quantity).toFixed(2)}
++                        {(item.price * item.quantity).toFixed(2)} TND
+                       </p>
+                     </div>
+                   </div>
+@@ -882,7 +631,7 @@ const CheckoutPage = () => {
+                   <span className="text-gray-600">
+                     {t("checkout.orderSummary.subtotal")}
+                   </span>
+-                  <span className="font-medium">${subtotal.toFixed(2)}</span>
++                  <span className="font-medium">{subtotal.toFixed(2)} TND</span>
+                 </div>
+                 <div className="flex justify-between">
+                   <span className="text-gray-600">
+@@ -894,7 +643,7 @@ const CheckoutPage = () => {
+                         {t("checkout.orderSummary.free")}
+                       </span>
+                     ) : (
+-                      `$${shipping.toFixed(2)}`
++                      `${shipping.toFixed(2)} TND`
+                     )}
+                   </span>
+                 </div>
+@@ -902,11 +651,11 @@ const CheckoutPage = () => {
+                   <span className="text-gray-600">
+                     {t("checkout.orderSummary.tax")}
+                   </span>
+-                  <span className="font-medium">${tax.toFixed(2)}</span>
++                  <span className="font-medium">{tax.toFixed(2)} TND</span>
+                 </div>
+                 <div className="flex justify-between text-lg font-bold border-t border-gray-100 pt-3">
+                   <span>{t("checkout.orderSummary.total")}</span>
+-                  <span className="text-purple-600">${total}</span>
++                  <span className="text-purple-600">{total} TND</span>
+                 </div>
+               </div>
+             </div>
+@@ -917,10 +666,4 @@ const CheckoutPage = () => {
+   );
+ };
+ 
+-const CheckoutWithStripe = () => (
+-  <Elements stripe={stripePromise}>
+-    <CheckoutPage />
+-  </Elements>
+-);
+-
+-export default CheckoutWithStripe;
++export default CheckoutPage;
+diff --git a/client/src/Pages/OrderTrakingPage.jsx b/client/src/Pages/OrderTrakingPage.jsx
+index 9af86d7..efb1eeb 100644
+--- a/client/src/Pages/OrderTrakingPage.jsx
++++ b/client/src/Pages/OrderTrakingPage.jsx
+@@ -187,8 +187,8 @@ const OrderTrackingPage = () => {
+                             t("orderTracking.seller")}
+                         </h3>
+                         <p className="text-sm text-gray-500">
+-                          {suborder.items.length} {t("orderTracking.items")} • $
+-                          {suborder.subtotal.toFixed(2)}
++                          {suborder.items.length} {t("orderTracking.items")} •{" "}
++                          {suborder.subtotal.toFixed(2)} TND
+                         </p>
+                       </div>
+                     </div>
+@@ -286,10 +286,10 @@ const OrderTrackingPage = () => {
+                                       {item.quantity}
+                                     </p>
+                                     <p className="text-sm font-medium mt-1">
+-                                      ${item.price.toFixed(2)}
++                                      {item.price.toFixed(2)} TND
+                                       {item.promotion && (
+                                         <span className="text-xs text-gray-500 line-through ml-2">
+-                                          ${item.promotion.oldPrice.toFixed(2)}
++                                          {item.promotion.oldPrice.toFixed(2)} TND
+                                         </span>
+                                       )}
+                                     </p>
+@@ -322,7 +322,7 @@ const OrderTrackingPage = () => {
+                                   {t("orderTracking.subtotal")}
+                                 </span>
+                                 <span className="font-medium">
+-                                  ${suborder.subtotal.toFixed(2)}
++                                  {suborder.subtotal.toFixed(2)} TND
+                                 </span>
+                               </div>
+                               <div className="flex justify-between">
+@@ -330,19 +330,13 @@ const OrderTrackingPage = () => {
+                                   {t("orderTracking.shipping")}
+                                 </span>
+                                 <span className="font-medium">
+-                                  {order.shipping === 0 ? (
+-                                    <span className="text-green-600">
+-                                      {t("orderTracking.free")}
+-                                    </span>
+-                                  ) : (
+-                                    `$${order.shipping.toFixed(2)}`
+-                                  )}
++                                  {order.shipping.toFixed(2)} TND
+                                 </span>
+                               </div>
+                               <div className="flex justify-between font-bold border-t border-gray-200 pt-2 mt-2">
+                                 <span>{t("orderTracking.subtotal")}</span>
+                                 <span className="text-purple-600">
+-                                  ${suborder.subtotal.toFixed(2)}
++                                  {suborder.subtotal.toFixed(2)} TND
+                                 </span>
+                               </div>
+                             </div>
+@@ -509,7 +503,7 @@ const OrderTrackingPage = () => {
+                     {t("orderTracking.subtotal")}
+                   </span>
+                   <span className="font-medium">
+-                    ${order.subtotal.toFixed(2)}
++                    {order.subtotal.toFixed(2)} TND
+                   </span>
+                 </div>
+                 <div className="flex justify-between">
+@@ -517,25 +511,19 @@ const OrderTrackingPage = () => {
+                     {t("orderTracking.shipping")}
+                   </span>
+                   <span className="font-medium">
+-                    {order.shipping === 0 ? (
+-                      <span className="text-green-600">
+-                        {t("orderTracking.free")}
+-                      </span>
+-                    ) : (
+-                      `$${order.shipping.toFixed(2)}`
+-                    )}
++                    {order.shipping.toFixed(2)} TND
+                   </span>
+                 </div>
+                 <div className="flex justify-between">
+                   <span className="text-gray-600">
+                     {t("orderTracking.tax")}
+                   </span>
+-                  <span className="font-medium">${order.tax.toFixed(2)}</span>
++                  <span className="font-medium">{order.tax.toFixed(2)} TND</span>
+                 </div>
+                 <div className="flex justify-between text-lg font-bold border-t border-gray-100 pt-3 mt-2">
+                   <span>{t("orderTracking.total")}</span>
+                   <span className="text-purple-600">
+-                    ${order.total.toFixed(2)}
++                    {order.total.toFixed(2)} TND
+                   </span>
+                 </div>
+               </div>
+diff --git a/client/src/Pages/ProductDetailsPage.jsx b/client/src/Pages/ProductDetailsPage.jsx
+index 04c734f..96bffc6 100644
+--- a/client/src/Pages/ProductDetailsPage.jsx
++++ b/client/src/Pages/ProductDetailsPage.jsx
+@@ -508,16 +508,16 @@ const ProductDetailsPage = () => {
+               <div className="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                 <div className="flex items-end">
+                   <span className="text-3xl font-bold text-gray-900">
+-                    ${currentPrice}
++                    {currentPrice} TND
+                   </span>
+                   {hasDiscount && (
+                     <div className="ml-3">
+                       <span className="text-sm text-gray-500 line-through">
+-                        ${originalPrice}
++                        {originalPrice} TND
+                       </span>
+                       <span className="ml-2 text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">
+-                        {t("product.save")} $
+-                        {(originalPrice - currentPrice).toFixed(2)} (
++                        {t("product.save")}{" "}
++                        {(originalPrice - currentPrice).toFixed(2)} TND (
+                         {discountRate}% {t("product.off")})
+                       </span>
+                     </div>
+diff --git a/client/src/Pages/ProfilePage.jsx b/client/src/Pages/ProfilePage.jsx
+index 0c57afd..45e8111 100644
+--- a/client/src/Pages/ProfilePage.jsx
++++ b/client/src/Pages/ProfilePage.jsx
+@@ -14,6 +14,7 @@ import {
+ import { useSelector, useDispatch } from "react-redux";
+ import axios from "axios";
+ import { toast } from "react-toastify";
++import { signoutSuccess } from "../redux/user/userSlice";
+ import ProfileOrders from "../components/Profile/ProfileOrders";
+ import ProfileMessages from "../components/Profile/ProfileMessages";
+ import ProfilePayments from "../components/Profile/ProfilePayments";
+diff --git a/client/src/Pages/SearchPage.jsx b/client/src/Pages/SearchPage.jsx
+index 681a7e9..cccf35c 100644
+--- a/client/src/Pages/SearchPage.jsx
++++ b/client/src/Pages/SearchPage.jsx
+@@ -776,7 +776,7 @@ const SearchPage = () => {
+                                 sellerOffer.sellerId?._id ||
+                                 sellerOffer.sellerId,
+                               shopName:
+-                                sellerOffer.shopName || "Unknown Seller",
++                                sellerOffer.shopName || "Electsy",
+                             },
+                             price: sellerOffer.price,
+                             effectivePrice: sellerOffer.effectivePrice,
+diff --git a/client/src/components/Header.jsx b/client/src/components/Header.jsx
+index 2d1b74c..90fddae 100644
+--- a/client/src/components/Header.jsx
++++ b/client/src/components/Header.jsx
+@@ -224,7 +224,7 @@ const Header = () => {
+                               {t("header.qty")}: {item.quantity}
+                             </span>
+                             <span className="text-sm font-bold text-purple-600">
+-                              ${(item.price * item.quantity).toFixed(2)}
++                              {(item.price * item.quantity).toFixed(2)} TND
+                             </span>
+                           </div>
+                         </div>
+@@ -250,7 +250,7 @@ const Header = () => {
+                         {t("header.subtotal")}:
+                       </span>
+                       <span className="font-bold text-purple-600">
+-                        ${cartTotal}
++                        {cartTotal} TND
+                       </span>
+                     </div>
+                     <button
+diff --git a/client/src/components/ProductCard.jsx b/client/src/components/ProductCard.jsx
+index c65bd1e..1c71b7f 100644
+--- a/client/src/components/ProductCard.jsx
++++ b/client/src/components/ProductCard.jsx
+@@ -451,10 +451,10 @@ const ProductCard = ({ product, sellerOffer }) => {
+ 
+         <div className="flex items-center justify-between mt-auto">
+           <div className="flex items-baseline gap-1.5">
+-            <div className="text-base font-bold text-gray-900">${newPrice}</div>
++            <div className="text-base font-bold text-gray-900">{newPrice} TND</div>
+             {hasActivePromotion && (
+               <div className="text-xs text-gray-500 line-through">
+-                ${oldPrice}
++                {oldPrice} TND
+               </div>
+             )}
+           </div>
+diff --git a/client/src/components/Profile/ProfileOrders.jsx b/client/src/components/Profile/ProfileOrders.jsx
+index 8ccb1fc..d1cc24b 100644
+--- a/client/src/components/Profile/ProfileOrders.jsx
++++ b/client/src/components/Profile/ProfileOrders.jsx
+@@ -198,7 +198,7 @@ const ProfileOrders = () => {
+                 </div>
+                 <div className="text-right">
+                   <span className="text-lg font-bold text-gray-800">
+-                    ${order.total ? order.total.toFixed(2) : "0.00"}
++                    {order.total ? order.total.toFixed(2) : "0.00"} TND
+                   </span>
+                 </div>
+                 <div className="text-gray-400">
+@@ -240,7 +240,7 @@ const ProfileOrders = () => {
+                                 {item.productId.name}
+                               </h5>
+                               <p className="text-sm text-gray-500 mt-1">
+-                                {item.quantity} × ${item.price.toFixed(2)}
++                                {item.quantity} × {item.price.toFixed(2)} TND
+                               </p>
+                               {item.promotion && (
+                                 <span className="inline-block bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded mt-2">
+@@ -252,7 +252,7 @@ const ProfileOrders = () => {
+                             </div>
+                             <div className="text-right">
+                               <p className="font-semibold">
+-                                ${(item.price * item.quantity).toFixed(2)}
++                                {(item.price * item.quantity).toFixed(2)} TND
+                               </p>
+                               {order.status === "delivered" && (
+                                 <button
+@@ -286,7 +286,7 @@ const ProfileOrders = () => {
+                               {t("profile.orders.subtotal")}
+                             </span>
+                             <span className="font-medium">
+-                              ${order.subtotal?.toFixed(2)}
++                              {order.subtotal?.toFixed(2)} TND
+                             </span>
+                           </div>
+                           <div className="flex justify-between">
+@@ -294,7 +294,7 @@ const ProfileOrders = () => {
+                               {t("profile.orders.shipping")}
+                             </span>
+                             <span className="font-medium">
+-                              ${order.shipping?.toFixed(2)}
++                              {order.shipping?.toFixed(2)} TND
+                             </span>
+                           </div>
+                           <div className="flex justify-between">
+@@ -302,12 +302,12 @@ const ProfileOrders = () => {
+                               {t("profile.orders.tax")}
+                             </span>
+                             <span className="font-medium">
+-                              ${order.tax?.toFixed(2)}
++                              {order.tax?.toFixed(2)} TND
+                             </span>
+                           </div>
+                           <div className="border-t border-gray-200 pt-3 mt-2 flex justify-between font-semibold text-gray-900">
+                             <span>{t("profile.orders.total")}</span>
+-                            <span>${order.total?.toFixed(2)}</span>
++                            <span>{order.total?.toFixed(2)} TND</span>
+                           </div>
+                         </div>
+                       </div>
+diff --git a/client/src/components/Seller/DashNewProduct.jsx b/client/src/components/Seller/DashNewProduct.jsx
+index 8b87a3f..6c3ce34 100644
+--- a/client/src/components/Seller/DashNewProduct.jsx
++++ b/client/src/components/Seller/DashNewProduct.jsx
+@@ -565,7 +565,7 @@ const handleAddSubcategoryToExisting = async (categoryId, subcategoryData) => {
+                             <div>
+                               <span className="text-xs text-yellow-600">Current Price:</span>
+                               <p className="font-medium">
+-                                ${selectedExistingProduct.sellers.find(s => s.sellerId.toString() === currentUser?.id).price}
++                                {selectedExistingProduct.sellers.find(s => s.sellerId.toString() === currentUser?.id).price} TND
+                               </p>
+                             </div>
+                             <div>
+@@ -644,7 +644,7 @@ const handleAddSubcategoryToExisting = async (categoryId, subcategoryData) => {
+             <div>
+               <label className="block text-sm font-medium text-gray-700 mb-1">Your Price*</label>
+               <div className="relative">
+-                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500">$</span>
++                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500 text-sm font-medium">TND</span>
+                 <input
+                   type="number"
+                   name="price"
+@@ -655,7 +655,7 @@ const handleAddSubcategoryToExisting = async (categoryId, subcategoryData) => {
+                   })}
+                   min="0.01"
+                   step="0.01"
+-                  className="w-full pl-8 px-4 py-2 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
++                  className="w-full pl-14 px-4 py-2 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
+                   required
+                 />
+               </div>
+diff --git a/client/src/components/Seller/DashOrders.jsx b/client/src/components/Seller/DashOrders.jsx
+index 53bf219..5adfd2b 100644
+--- a/client/src/components/Seller/DashOrders.jsx
++++ b/client/src/components/Seller/DashOrders.jsx
+@@ -468,7 +468,7 @@ const DashOrders = () => {
+                       </div>
+                     </td>
+                     <td className="px-6 py-4 whitespace-nowrap">
+-                      <div className="text-sm font-medium text-gray-900">${order.suborder.subtotal.toFixed(2)}</div>
++                      <div className="text-sm font-medium text-gray-900">{order.suborder.subtotal.toFixed(2)} TND</div>
+                     </td>
+                     <td className="px-6 py-4 whitespace-nowrap">
+                       <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${statusColors[order.displayStatus]}`}>
+@@ -495,13 +495,29 @@ const DashOrders = () => {
+                           <FiRefreshCw className="h-4 w-4" />
+                         </button>
+                         <button
+-                          onClick={() => requestPickup(order.orderId, order.suborderId)}
++                          onClick={() => updateOrderStatus(order.orderId, order.suborderId, 'shipped')}
+                           disabled={order.suborder.status !== 'processing'}
+-                          className={`p-1.5 rounded-md ${order.suborder.status === 'processing' ? 'bg-green-100 text-green-600 hover:bg-green-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+-                          title="Request Pickup"
++                          className={`p-1.5 rounded-md ${order.suborder.status === 'processing' ? 'bg-indigo-100 text-indigo-600 hover:bg-indigo-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
++                          title="Mark as Shipped"
+                         >
+                           <FiTruck className="h-4 w-4" />
+                         </button>
++                        <button
++                          onClick={() => updateOrderStatus(order.orderId, order.suborderId, 'delivered')}
++                          disabled={order.suborder.status !== 'shipped'}
++                          className={`p-1.5 rounded-md ${order.suborder.status === 'shipped' ? 'bg-green-100 text-green-600 hover:bg-green-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
++                          title="Mark as Delivered"
++                        >
++                          <FiCheckCircle className="h-4 w-4" />
++                        </button>
++                        <button
++                          onClick={() => updateOrderStatus(order.orderId, order.suborderId, 'cancelled')}
++                          disabled={['delivered', 'cancelled'].includes(order.suborder.status)}
++                          className={`p-1.5 rounded-md ${!['delivered', 'cancelled'].includes(order.suborder.status) ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
++                          title="Cancel Order"
++                        >
++                          <FaTimes className="h-4 w-4" />
++                        </button>
+                       </div>
+                     </td>
+                   </tr>
+diff --git a/client/src/components/Seller/DashOverview.jsx b/client/src/components/Seller/DashOverview.jsx
+index 552f4ca..c035a8c 100644
+--- a/client/src/components/Seller/DashOverview.jsx
++++ b/client/src/components/Seller/DashOverview.jsx
+@@ -103,7 +103,7 @@ const DashOverview = () => {
+         .map(order => ({
+           id: order.orderId,
+           customer: order.buyer.name,
+-          amount: `$${order.suborder.subtotal.toFixed(2)}`,
++          amount: `${order.suborder.subtotal.toFixed(2)} TND`,
+           status: order.suborder.status,
+           date: format(new Date(order.createdAt), 'MMM d, yyyy')
+         }));
+@@ -213,7 +213,7 @@ const DashOverview = () => {
+           <div className="flex justify-between">
+             <div>
+               <p className="text-sm font-medium text-gray-500">Total Revenue</p>
+-              <p className="text-2xl font-bold mt-1">${stats.totalRevenue.toFixed(2)}</p>
++              <p className="text-2xl font-bold mt-1">{stats.totalRevenue.toFixed(2)} TND</p>
+               <div className={`flex items-center mt-2 text-sm ${stats.revenueChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                 {stats.revenueChange >= 0 ? <FaArrowUp className="mr-1" /> : <FaArrowDown className="mr-1" />}
+                 {Math.abs(stats.revenueChange)}% from last period
+@@ -381,7 +381,7 @@ const DashOverview = () => {
+                 </span>
+               </td>
+               <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+-                ${product.price.toFixed(2)}
++                {product.price.toFixed(2)} TND
+               </td>
+               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                 {product.stock}
+diff --git a/client/src/components/Seller/DashProducts.jsx b/client/src/components/Seller/DashProducts.jsx
+index 0892cfd..416731d 100644
+--- a/client/src/components/Seller/DashProducts.jsx
++++ b/client/src/components/Seller/DashProducts.jsx
+@@ -295,7 +295,7 @@ const DashProducts = () => {
+                             )}
+                           </td>
+                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+-                        ${sellerInfo?.price?.toFixed(2)}
++                        {sellerInfo?.price?.toFixed(2)} TND
+                       </td>
+                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                         {sellerInfo?.stock}
+diff --git a/client/src/components/Seller/DashPromotion.jsx b/client/src/components/Seller/DashPromotion.jsx
+index f046613..e9ee256 100644
+--- a/client/src/components/Seller/DashPromotion.jsx
++++ b/client/src/components/Seller/DashPromotion.jsx
+@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
+ import axios from 'axios';
+ import {
+   FiUpload,
+-  FiCopy,
+   FiSearch,
+   FiCheck,
+   FiX,
+@@ -12,7 +11,6 @@ import {
+   FiGift,
+ } from 'react-icons/fi';
+ import debounce from 'lodash.debounce';
+-import ReusePromotionModal from './ReusePromotionModal';
+ 
+ const API_BASE_URL = 'http://localhost:8000/api/promotions';
+ 
+@@ -42,7 +40,6 @@ const DashPromotion = () => {
+   const [submitting, setSubmitting] = useState(false);
+ 
+   // Reuse promotions modal
+-  const [showReuseModal, setShowReuseModal] = useState(false);
+ 
+   // Debounced search function
+   const debouncedSearch = useCallback(
+@@ -186,19 +183,6 @@ const DashPromotion = () => {
+     setSuccess(null);
+   };
+ 
+-  // Handle reuse promotion
+-  const handleReusePromotion = (promotion) => {
+-    setPromotionName(promotion.name);
+-    setDiscountRate(promotion.discountRate);
+-    setStartDate(new Date(promotion.startDate));
+-    setEndDate(new Date(promotion.endDate));
+-    setSelectedProducts(promotion.applicableProducts.map((p) => p._id));
+-    setImagePreview(promotion.image.url);
+-    // Note: Cannot reuse image file; user must upload a new one
+-    setImageFile(null);
+-    setShowReuseModal(false);
+-  };
+-
+   return (
+     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-4 md:p-6">
+       <div className="max-w-7xl mx-auto">
+@@ -278,13 +262,7 @@ const DashPromotion = () => {
+                   </p>
+                 </div>
+               </div>
+-              <button
+-                onClick={() => setShowReuseModal(true)}
+-                className="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-5 py-3 rounded-xl transition-all border border-white/20 backdrop-blur-sm hover:shadow-md"
+-              >
+-                <FiCopy className="text-lg" />
+-                <span className="font-medium">Reuse Template</span>
+-              </button>
++
+             </div>
+           </div>
+ 
+@@ -564,11 +542,11 @@ const DashPromotion = () => {
+                                 </span>
+                               </div>
+                               <div className="col-span-2 flex items-center text-sm font-medium text-gray-900">
+-                                ${sellerInfo?.price?.toFixed(2) || 'N/A'}
++                                {sellerInfo?.price?.toFixed(2) || 'N/A'} TND
+                               </div>
+                               <div className="col-span-2 flex items-center text-sm font-medium text-purple-600">
+-                                -$
+-                                {((sellerInfo?.price || 0) * discountRate / 100).toFixed(2)}
++                                -
++                                {((sellerInfo?.price || 0) * discountRate / 100).toFixed(2)} TND
+                               </div>
+                             </div>
+                           );
+@@ -621,7 +599,6 @@ const DashPromotion = () => {
+                         <div className="text-sm text-purple-700 font-medium">
+                           Total discount value:{' '}
+                           <span className="text-lg font-bold text-purple-800">
+-                            $
+                             {selectedProducts
+                               .reduce((sum, id) => {
+                                 const product = products.find((p) => p._id === id);
+@@ -635,7 +612,7 @@ const DashPromotion = () => {
+                                     : 0)
+                                 );
+                               }, 0)
+-                              .toFixed(2)}
++                              .toFixed(2)} TND
+                           </span>
+                         </div>
+                       </div>
+@@ -673,13 +650,6 @@ const DashPromotion = () => {
+           </form>
+         </div>
+       </div>
+-
+-      <ReusePromotionModal
+-  show={showReuseModal}
+-  onClose={() => setShowReuseModal(false)}
+-  onSelect={handleReusePromotion}
+-  currentUser={currentUser}
+-/>
+     </div>
+   );
+ };
+diff --git a/client/src/components/Seller/ProductDetailsTab.jsx b/client/src/components/Seller/ProductDetailsTab.jsx
+index 32135b5..7dff8a1 100644
+--- a/client/src/components/Seller/ProductDetailsTab.jsx
++++ b/client/src/components/Seller/ProductDetailsTab.jsx
+@@ -127,16 +127,16 @@ const ProductDetailsTab = ({
+                     {hasActivePromotion ? (
+                       <>
+                         <div className="flex items-baseline space-x-3">
+-                          <p className="font-bold text-3xl text-indigo-600">${newPrice}</p>
+-                          <p className="font-medium text-lg text-gray-400 line-through">${oldPrice}</p>
++                          <p className="font-bold text-3xl text-indigo-600">{newPrice} TND</p>
++                          <p className="font-medium text-lg text-gray-400 line-through">{oldPrice} TND</p>
+ 
+                         </div>
+                         <p className="text-sm text-gray-500">
+-                          You save <span className="font-medium text-red-600">${(oldPrice - newPrice).toFixed(2)}</span>
++                          You save <span className="font-medium text-red-600">{(oldPrice - newPrice).toFixed(2)} TND</span>
+                         </p>
+                       </>
+                     ) : (
+-                      <p className="font-bold text-3xl text-indigo-600">${price}</p>
++                      <p className="font-bold text-3xl text-indigo-600">{price} TND</p>
+                     )}
+                   </div>
+                 </div>
+diff --git a/client/src/components/Seller/ProductEditForm.jsx b/client/src/components/Seller/ProductEditForm.jsx
+index 93b604b..aefb7df 100644
+--- a/client/src/components/Seller/ProductEditForm.jsx
++++ b/client/src/components/Seller/ProductEditForm.jsx
+@@ -46,13 +46,13 @@ const ProductEditForm = ({
+             <div>
+               <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">Price</label>
+               <div className="relative">
+-                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">$</span>
++                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 text-sm font-medium">TND</span>
+                 <input
+                   type="number"
+                   name="price"
+                   value={editedProduct.price}
+                   onChange={onChange}
+-                  className={`w-full border ${errors.price ? 'border-red-500' : 'border-gray-300'} rounded-lg pl-8 pr-3 py-2.5 focus:ring-2 focus:ring-indigo-200 focus:border-indigo-500 transition-all duration-200`}
++                  className={`w-full border ${errors.price ? 'border-red-500' : 'border-gray-300'} rounded-lg pl-14 pr-3 py-2.5 focus:ring-2 focus:ring-indigo-200 focus:border-indigo-500 transition-all duration-200`}
+                   min="0"
+                   step="0.01"
+                 />
+diff --git a/server/controllers/AuthController.js b/server/controllers/AuthController.js
+index c529de0..1de7dee 100644
+--- a/server/controllers/AuthController.js
++++ b/server/controllers/AuthController.js
+@@ -59,6 +59,7 @@ module.exports = {
+         role: "buyer", // Explicitly set to buyer
+         address,
+         phoneNumber,
++        isActive: true, // Buyers are active immediately (no approval step needed)
+       });
+ 
+       await newBuyer.save();
+diff --git a/server/controllers/OrderController.js b/server/controllers/OrderController.js
+index 8ed6548..a36252e 100644
+--- a/server/controllers/OrderController.js
++++ b/server/controllers/OrderController.js
+@@ -4,7 +4,6 @@ const Product = require("../models/Product");
+ const Cart = require("../models/Cart");
+ const { User } = require("../models/User");
+ const { sendOrderConfirmationEmail } = require("../services/emailService");
+-const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+ 
+ // Create a new order
+ const createOrder = async (req, res) => {
+@@ -27,17 +26,6 @@ const createOrder = async (req, res) => {
+       return res.status(400).json({ message: "Missing required fields" });
+     }
+ 
+-    if (
+-      paymentMethod === "stripe" &&
+-      (!paymentResult ||
+-        !paymentResult.id ||
+-        paymentResult.status !== "succeeded")
+-    ) {
+-      return res
+-        .status(400)
+-        .json({ message: "Valid Stripe payment result required" });
+-    }
+-
+     // Validate product availability and stock
+     for (const item of items) {
+       const product = await Product.findById(item.productId);
+@@ -90,10 +78,8 @@ const createOrder = async (req, res) => {
+ 
+     sellerMap.forEach((suborder) => suborders.push(suborder));
+ 
+-    // Set payment status based on payment method
+-    let paymentStatus = paymentMethod === "stripe" ? "paid" : "pending";
+-    let stripePaymentIntentId =
+-      paymentMethod === "stripe" ? paymentResult.id : null;
++    // All orders are cash-on-delivery; payment is collected on delivery.
++    const paymentStatus = "pending";
+ 
+     // Create the order
+     const order = new Order({
+@@ -102,13 +88,12 @@ const createOrder = async (req, res) => {
+       suborders,
+       shippingInfo,
+       deliveryMethod,
+-      paymentMethod,
++      paymentMethod: "cod",
+       subtotal,
+       shipping,
+       tax,
+       total,
+       paymentStatus,
+-      stripePaymentIntentId,
+     });
+ 
+     // Save the order
+@@ -177,7 +162,6 @@ const createOrder = async (req, res) => {
+     res.status(201).json({
+       message: "Order created successfully",
+       order: populatedOrder,
+-      paymentIntentId: stripePaymentIntentId,
+     });
+   } catch (error) {
+     console.error("Error creating order:", error);
+@@ -398,7 +382,8 @@ const updateOrderStatus = async (req, res) => {
+ 
+     if (order.suborders.length === 1) {
+       order.status = status;
+-      if (status === "delivered" && order.paymentMethod !== "stripe") {
++      if (status === "delivered") {
++        // Cash-on-delivery orders are marked paid once delivered.
+         order.paymentStatus = "paid";
+       }
+     } else {
+@@ -417,9 +402,8 @@ const updateOrderStatus = async (req, res) => {
+         order.status = "processing";
+       } else if (allDelivered) {
+         order.status = "delivered";
+-        if (order.paymentMethod !== "stripe") {
+-          order.paymentStatus = "paid";
+-        }
++        // Cash-on-delivery orders are marked paid once delivered.
++        order.paymentStatus = "paid";
+       } else if (allCancelled) {
+         order.status = "cancelled";
+       } else if (
+@@ -559,21 +543,6 @@ const deleteOrder = async (req, res) => {
+       }
+     }
+ 
+-    // If the order was paid via Stripe, issue a refund
+-    if (order.paymentMethod === "stripe" && order.stripePaymentIntentId) {
+-      try {
+-        await stripe.refunds.create({
+-          payment_intent: order.stripePaymentIntentId,
+-        });
+-      } catch (stripeError) {
+-        console.error("Error processing Stripe refund:", stripeError);
+-        return res.status(500).json({
+-          message: "Failed to process refund",
+-          error: stripeError.message,
+-        });
+-      }
+-    }
+-
+     // Delete the order
+     await Order.deleteOne({ _id: orderId });
+ 
+diff --git a/server/controllers/cartController.js b/server/controllers/cartController.js
+index 8f699d1..75db079 100644
+--- a/server/controllers/cartController.js
++++ b/server/controllers/cartController.js
+@@ -49,9 +49,9 @@ exports.addToCart = async (req, res) => {
+     if (seller.activePromotion && seller.promotions.length > 0) {
+       const activePromo = seller.promotions.find(
+         (p) =>
+-          p.promotionId._id.toString() === seller.activePromotion.toString()
++          p.promotionId && p.promotionId._id.toString() === seller.activePromotion.toString()
+       );
+-      if (activePromo && activePromo.isActive) {
++      if (activePromo && activePromo.isActive && activePromo.promotionId) {
+         finalPrice = activePromo.newPrice;
+         promotionDetails = {
+           promotionId: {
+@@ -205,9 +205,9 @@ exports.getCartByUserId = async (req, res) => {
+         if (seller.activePromotion && seller.promotions.length > 0) {
+           const activePromo = seller.promotions.find(
+             (p) =>
+-              p.promotionId._id.toString() === seller.activePromotion.toString()
++              p.promotionId && p.promotionId._id.toString() === seller.activePromotion.toString()
+           );
+-          if (activePromo && activePromo.isActive) {
++          if (activePromo && activePromo.isActive && activePromo.promotionId) {
+             finalPrice = activePromo.newPrice;
+             promotionDetails = {
+               promotionId: {
+@@ -340,9 +340,9 @@ exports.updateCartItemQuantity = async (req, res) => {
+     if (seller.activePromotion && seller.promotions.length > 0) {
+       const activePromo = seller.promotions.find(
+         (p) =>
+-          p.promotionId._id.toString() === seller.activePromotion.toString()
++          p.promotionId && p.promotionId._id.toString() === seller.activePromotion.toString()
+       );
+-      if (activePromo && activePromo.isActive) {
++      if (activePromo && activePromo.isActive && activePromo.promotionId) {
+         finalPrice = activePromo.newPrice;
+         promotionDetails = {
+           promotionId: {
+diff --git a/server/controllers/productController.js b/server/controllers/productController.js
+index 636b802..d48d538 100644
+--- a/server/controllers/productController.js
++++ b/server/controllers/productController.js
+@@ -3,6 +3,9 @@ const Category = require("../models/Category");
+ const { User } = require("../models/User");
+ const { uploadToCloudinary, cloudinary } = require("../utils/uploadsImages");
+ const mongoose = require("mongoose");
++const {
++  deactivateExpiredPromotions,
++} = require("../utils/promotionCleanup");
+ 
+ // Helper function to process images
+ const processImages = async (files) => {
+@@ -43,6 +46,7 @@ const transformProductData = (product) => {
+ // Get all products
+ exports.getAllProducts = async (req, res) => {
+   try {
++    await deactivateExpiredPromotions();
+     const products = await Product.find()
+       .populate("sellers.sellerId")
+       .populate("sellers.tags")
+@@ -69,6 +73,7 @@ exports.getAllProducts = async (req, res) => {
+ 
+ exports.getProductById = async (req, res) => {
+   try {
++    await deactivateExpiredPromotions();
+     const { id } = req.params;
+     const { seller } = req.query; // Extract sellerId from query parameter
+ 
+@@ -653,6 +658,7 @@ exports.deleteProductImage = async (req, res) => {
+ // Search products by reference or name
+ exports.searchProducts = async (req, res) => {
+   try {
++    await deactivateExpiredPromotions();
+     const {
+       q = "",
+       category = "",
+@@ -1011,6 +1017,7 @@ exports.getSuggestions = async (req, res) => {
+ // Get products by seller ID
+ exports.getProductsBySellers = async (req, res) => {
+   try {
++    await deactivateExpiredPromotions();
+     const { id: sellerId } = req.params;
+     const { page = 1, limit = 10, search = "" } = req.query;
+ 
+@@ -1103,6 +1110,7 @@ exports.getProductsBySellers = async (req, res) => {
+ // Get products filtered by category structure
+ exports.getProductsByCategory = async (req, res) => {
+   try {
++    await deactivateExpiredPromotions();
+     const { categoryDetails, group, item } = req.query;
+     const query = {};
+ 
+@@ -1172,6 +1180,7 @@ exports.getProductsByCategory = async (req, res) => {
+ // Get products by seller
+ exports.getProductsBySeller = async (req, res) => {
+   try {
++    await deactivateExpiredPromotions();
+     const { sellerId } = req.params;
+ 
+     // Validate sellerId
+diff --git a/server/models/Order.js b/server/models/Order.js
+index 11ad311..07e0a63 100644
+--- a/server/models/Order.js
++++ b/server/models/Order.js
+@@ -93,7 +93,7 @@ const orderSchema = new mongoose.Schema(
+     },
+     paymentMethod: {
+       type: String,
+-      enum: ["cod", "credit", "stripe"],
++      enum: ["cod"],
+       default: "cod",
+     },
+     subtotal: {
+diff --git a/server/models/Promotion.js b/server/models/Promotion.js
+index 9f52102..82bcaef 100644
+--- a/server/models/Promotion.js
++++ b/server/models/Promotion.js
+@@ -51,8 +51,14 @@ const PromotionSchema = new mongoose.Schema(
+   }
+ );
+ 
+-// Add index for expiration
+-PromotionSchema.index({ endDate: 1 }, { expireAfterSeconds: 0 });
++// NOTE: We intentionally do NOT use a TTL index on endDate here.
++// A TTL index would silently DELETE the promotion document once it expires,
++// leaving dangling `promotionId` references inside Product.sellers.promotions
++// / Product.sellers.activePromotion. Those dangling references caused product
++// pages/cart/checkout to crash once a promotion ended. Instead, expired
++// promotions are kept (for history) and deactivated by
++// utils/promotionCleanup.js, which also resets the affected products back to
++// their normal (non-promoted) state.
+ 
+ // Automatically set isActive based on date range
+ PromotionSchema.pre("save", function (next) {
+diff --git a/server/models/User.js b/server/models/User.js
+index e3db533..161fa6e 100644
+--- a/server/models/User.js
++++ b/server/models/User.js
+@@ -68,7 +68,9 @@ const DeliveryPersonSchema = new mongoose.Schema({
+   },
+ });
+ 
+-const AdminSchema = new mongoose.Schema({});
++const AdminSchema = new mongoose.Schema({
++  shopName: { type: String, default: "Electsy" },
++});
+ 
+ const User = mongoose.model("User", UserSchema);
+ const Buyer = User.discriminator("buyer", BuyerSchema);
+diff --git a/server/seedAdmin.js b/server/seedAdmin.js
+index 2817cd1..39b6a81 100644
+--- a/server/seedAdmin.js
++++ b/server/seedAdmin.js
+@@ -29,6 +29,7 @@ async function run() {
+   if (existing) {
+     existing.password = hashedPassword;
+     existing.isActive = true;
++    existing.shopName = existing.shopName || "Electsy";
+     existing.failedLoginAttempts = 0;
+     existing.lockUntil = undefined;
+     await existing.save();
+@@ -40,6 +41,7 @@ async function run() {
+       password: hashedPassword,
+       role: "admin",
+       isActive: true,
++      shopName: "Electsy",
+     });
+     console.log(`✅ Admin account created.`);
+   }
+diff --git a/server/server.js b/server/server.js
+index cc2e374..9a63ee3 100644
+--- a/server/server.js
++++ b/server/server.js
+@@ -7,6 +7,8 @@ const jwt = require("jsonwebtoken");
+ require("dotenv").config();
+ require("./config/mongoose");
+ 
++const { deactivateExpiredPromotions } = require("./utils/promotionCleanup");
++
+ const port = process.env.PORT || 8000;
+ 
+ // CORS configuration
+@@ -38,7 +40,7 @@ const productTagRoutes = require("./routes/productTag.routes");
+ const cartRoutes = require("./routes/Cart.routes");
+ const orderRoutes = require("./routes/Order.routes");
+ const wishlistRoutes = require("./routes/Wishlist.routes");
+-const paymenetRoutes = require("./routes/payment.routes");
++// Payments are cash-on-delivery only now; Stripe integration has been removed.
+ app.use("/uploads", express.static("uploads"));
+ 
+ app.use("/api/promotions", promotionRoutes);
+@@ -48,7 +50,6 @@ app.use("/api/product-tags", productTagRoutes);
+ app.use("/api/cart", cartRoutes);
+ app.use("/api/orders", orderRoutes);
+ app.use("/api/wishlist", wishlistRoutes);
+-app.use("/api/payments", paymenetRoutes);
+ 
+ const METABASE_SITE_URL = "http://localhost:3000";
+ const METABASE_SECRET_KEY =
+@@ -107,4 +108,9 @@ app.use((err, req, res, next) => {
+ });
+ 
+ // Start the server
+-app.listen(port, () => console.log(`🚀 Server running on port: ${port}`));
+\ No newline at end of file
++app.listen(port, () => console.log(`🚀 Server running on port: ${port}`));
++
++// Deactivate expired promotions (and revert affected products back to their
++// normal, non-promoted state) on startup, then every 5 minutes.
++deactivateExpiredPromotions();
++setInterval(deactivateExpiredPromotions, 5 * 60 * 1000);
+\ No newline at end of file
+diff --git a/server/utils/promotionCleanup.js b/server/utils/promotionCleanup.js
+new file mode 100644
+index 0000000..bb38062
+--- /dev/null
++++ b/server/utils/promotionCleanup.js
+@@ -0,0 +1,108 @@
++const mongoose = require("mongoose");
++const Promotion = require("../models/Promotion");
++const Product = require("../models/Product");
++
++/**
++ * Deactivates expired promotions and reverts any product that was showing
++ * that promotion back to its normal ("basic") state:
++ *  - Promotion.isActive -> false (document itself is kept for history)
++ *  - Product.sellers[].activePromotion -> null (product is no longer "on sale")
++ *  - Product.sellers[].promotions[].isActive -> false (kept in history list)
++ *
++ * This also cleans up any pre-existing dangling references that were created
++ * before the TTL auto-delete behaviour was removed (i.e. a promotionId that
++ * no longer points to any Promotion document at all).
++ */
++async function deactivateExpiredPromotions() {
++  const now = new Date();
++
++  try {
++    // 1) Find promotions that are past their end date but still flagged active
++    const expiredPromotions = await Promotion.find({
++      endDate: { $lt: now },
++      isActive: true,
++    }).select("_id");
++
++    const expiredIds = expiredPromotions.map((p) => p._id);
++
++    // 2) Also find any promotion references on products that point to a
++    // Promotion document which no longer exists (legacy dangling refs from
++    // before the TTL index was removed).
++    const existingPromotionIds = new Set(
++      (await Promotion.find({}).select("_id")).map((p) => p._id.toString())
++    );
++
++    const productsWithRefs = await Product.find({
++      $or: [
++        { "sellers.activePromotion": { $ne: null } },
++        { "sellers.promotions.0": { $exists: true } },
++      ],
++    }).select("sellers");
++
++    const danglingIds = new Set();
++    for (const product of productsWithRefs) {
++      for (const seller of product.sellers) {
++        if (
++          seller.activePromotion &&
++          !existingPromotionIds.has(seller.activePromotion.toString())
++        ) {
++          danglingIds.add(seller.activePromotion.toString());
++        }
++        for (const promo of seller.promotions || []) {
++          if (
++            promo.promotionId &&
++            !existingPromotionIds.has(promo.promotionId.toString())
++          ) {
++            danglingIds.add(promo.promotionId.toString());
++          }
++        }
++      }
++    }
++
++    const idsToClear = [
++      ...expiredIds.map((id) => id.toString()),
++      ...danglingIds,
++    ];
++
++    if (idsToClear.length === 0) {
++      return { deactivatedPromotions: 0, revertedProducts: 0 };
++    }
++
++    const objectIds = idsToClear
++      .filter((id) => mongoose.Types.ObjectId.isValid(id))
++      .map((id) => new mongoose.Types.ObjectId(id));
++
++    // 3) Flag the promotion documents themselves as inactive
++    if (expiredIds.length > 0) {
++      await Promotion.updateMany(
++        { _id: { $in: expiredIds } },
++        { $set: { isActive: false } }
++      );
++    }
++
++    // 4) Clear activePromotion on any seller offer that pointed to one of these
++    const revertResult = await Product.updateMany(
++      { "sellers.activePromotion": { $in: objectIds } },
++      { $set: { "sellers.$[s].activePromotion": null } },
++      { arrayFilters: [{ "s.activePromotion": { $in: objectIds } }] }
++    );
++
++    // 5) Mark the matching entries inside sellers[].promotions[] as inactive
++    // (kept as history, but no longer treated as "on sale")
++    await Product.updateMany(
++      { "sellers.promotions.promotionId": { $in: objectIds } },
++      { $set: { "sellers.$[].promotions.$[p].isActive": false } },
++      { arrayFilters: [{ "p.promotionId": { $in: objectIds } }] }
++    );
++
++    return {
++      deactivatedPromotions: expiredIds.length,
++      revertedProducts: revertResult.modifiedCount || 0,
++    };
++  } catch (error) {
++    console.error("Error cleaning up expired promotions:", error);
++    return { deactivatedPromotions: 0, revertedProducts: 0, error };
++  }
++}
++
++module.exports = { deactivateExpiredPromotions };

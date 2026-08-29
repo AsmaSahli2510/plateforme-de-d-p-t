@@ -68,7 +68,9 @@ const DeliveryPersonSchema = new mongoose.Schema({
   },
 });
 
-const AdminSchema = new mongoose.Schema({});
+const AdminSchema = new mongoose.Schema({
+  shopName: { type: String, default: "Electsy" },
+});
 
 const User = mongoose.model("User", UserSchema);
 const Buyer = User.discriminator("buyer", BuyerSchema);

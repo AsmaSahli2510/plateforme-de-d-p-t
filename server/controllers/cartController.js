@@ -49,9 +49,9 @@ exports.addToCart = async (req, res) => {
     if (seller.activePromotion && seller.promotions.length > 0) {
       const activePromo = seller.promotions.find(
         (p) =>
-          p.promotionId._id.toString() === seller.activePromotion.toString()
+          p.promotionId && p.promotionId._id.toString() === seller.activePromotion.toString()
       );
-      if (activePromo && activePromo.isActive) {
+      if (activePromo && activePromo.isActive && activePromo.promotionId) {
         finalPrice = activePromo.newPrice;
         promotionDetails = {
           promotionId: {
@@ -205,9 +205,9 @@ exports.getCartByUserId = async (req, res) => {
         if (seller.activePromotion && seller.promotions.length > 0) {
           const activePromo = seller.promotions.find(
             (p) =>
-              p.promotionId._id.toString() === seller.activePromotion.toString()
+              p.promotionId && p.promotionId._id.toString() === seller.activePromotion.toString()
           );
-          if (activePromo && activePromo.isActive) {
+          if (activePromo && activePromo.isActive && activePromo.promotionId) {
             finalPrice = activePromo.newPrice;
             promotionDetails = {
               promotionId: {
@@ -340,9 +340,9 @@ exports.updateCartItemQuantity = async (req, res) => {
     if (seller.activePromotion && seller.promotions.length > 0) {
       const activePromo = seller.promotions.find(
         (p) =>
-          p.promotionId._id.toString() === seller.activePromotion.toString()
+          p.promotionId && p.promotionId._id.toString() === seller.activePromotion.toString()
       );
-      if (activePromo && activePromo.isActive) {
+      if (activePromo && activePromo.isActive && activePromo.promotionId) {
         finalPrice = activePromo.newPrice;
         promotionDetails = {
           promotionId: {

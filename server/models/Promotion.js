@@ -51,8 +51,14 @@ const PromotionSchema = new mongoose.Schema(
   }
 );
 
-// Add index for expiration
-PromotionSchema.index({ endDate: 1 }, { expireAfterSeconds: 0 });
+// NOTE: We intentionally do NOT use a TTL index on endDate here.
+// A TTL index would silently DELETE the promotion document once it expires,
+// leaving dangling `promotionId` references inside Product.sellers.promotions
+// / Product.sellers.activePromotion. Those dangling references caused product
+// pages/cart/checkout to crash once a promotion ended. Instead, expired
+// promotions are kept (for history) and deactivated by
+// utils/promotionCleanup.js, which also resets the affected products back to
+// their normal (non-promoted) state.
 
 // Automatically set isActive based on date range
 PromotionSchema.pre("save", function (next) {

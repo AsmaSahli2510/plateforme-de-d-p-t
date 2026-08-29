@@ -198,7 +198,7 @@ const ProfileOrders = () => {
                 </div>
                 <div className="text-right">
                   <span className="text-lg font-bold text-gray-800">
-                    ${order.total ? order.total.toFixed(2) : "0.00"}
+                    {order.total ? order.total.toFixed(2) : "0.00"} TND
                   </span>
                 </div>
                 <div className="text-gray-400">
@@ -240,7 +240,7 @@ const ProfileOrders = () => {
                                 {item.productId.name}
                               </h5>
                               <p className="text-sm text-gray-500 mt-1">
-                                {item.quantity} × ${item.price.toFixed(2)}
+                                {item.quantity} × {item.price.toFixed(2)} TND
                               </p>
                               {item.promotion && (
                                 <span className="inline-block bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded mt-2">
@@ -252,7 +252,7 @@ const ProfileOrders = () => {
                             </div>
                             <div className="text-right">
                               <p className="font-semibold">
-                                ${(item.price * item.quantity).toFixed(2)}
+                                {(item.price * item.quantity).toFixed(2)} TND
                               </p>
                               {order.status === "delivered" && (
                                 <button
@@ -286,7 +286,7 @@ const ProfileOrders = () => {
                               {t("profile.orders.subtotal")}
                             </span>
                             <span className="font-medium">
-                              ${order.subtotal?.toFixed(2)}
+                              {order.subtotal?.toFixed(2)} TND
                             </span>
                           </div>
                           <div className="flex justify-between">
@@ -294,7 +294,7 @@ const ProfileOrders = () => {
                               {t("profile.orders.shipping")}
                             </span>
                             <span className="font-medium">
-                              ${order.shipping?.toFixed(2)}
+                              {order.shipping?.toFixed(2)} TND
                             </span>
                           </div>
                           <div className="flex justify-between">
@@ -302,12 +302,12 @@ const ProfileOrders = () => {
                               {t("profile.orders.tax")}
                             </span>
                             <span className="font-medium">
-                              ${order.tax?.toFixed(2)}
+                              {order.tax?.toFixed(2)} TND
                             </span>
                           </div>
                           <div className="border-t border-gray-200 pt-3 mt-2 flex justify-between font-semibold text-gray-900">
                             <span>{t("profile.orders.total")}</span>
-                            <span>${order.total?.toFixed(2)}</span>
+                            <span>{order.total?.toFixed(2)} TND</span>
                           </div>
                         </div>
                       </div>

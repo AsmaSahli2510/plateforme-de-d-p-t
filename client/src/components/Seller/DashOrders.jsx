@@ -468,7 +468,7 @@ const DashOrders = () => {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">${order.suborder.subtotal.toFixed(2)}</div>
+                      <div className="text-sm font-medium text-gray-900">{order.suborder.subtotal.toFixed(2)} TND</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${statusColors[order.displayStatus]}`}>
@@ -495,12 +495,28 @@ const DashOrders = () => {
                           <FiRefreshCw className="h-4 w-4" />
                         </button>
                         <button
-                          onClick={() => requestPickup(order.orderId, order.suborderId)}
+                          onClick={() => updateOrderStatus(order.orderId, order.suborderId, 'shipped')}
                           disabled={order.suborder.status !== 'processing'}
-                          className={`p-1.5 rounded-md ${order.suborder.status === 'processing' ? 'bg-green-100 text-green-600 hover:bg-green-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
-                          title="Request Pickup"
+                          className={`p-1.5 rounded-md ${order.suborder.status === 'processing' ? 'bg-indigo-100 text-indigo-600 hover:bg-indigo-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+                          title="Mark as Shipped"
                         >
                           <FiTruck className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => updateOrderStatus(order.orderId, order.suborderId, 'delivered')}
+                          disabled={order.suborder.status !== 'shipped'}
+                          className={`p-1.5 rounded-md ${order.suborder.status === 'shipped' ? 'bg-green-100 text-green-600 hover:bg-green-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+                          title="Mark as Delivered"
+                        >
+                          <FiCheckCircle className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => updateOrderStatus(order.orderId, order.suborderId, 'cancelled')}
+                          disabled={['delivered', 'cancelled'].includes(order.suborder.status)}
+                          className={`p-1.5 rounded-md ${!['delivered', 'cancelled'].includes(order.suborder.status) ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+                          title="Cancel Order"
+                        >
+                          <FaTimes className="h-4 w-4" />
                         </button>
                       </div>
                     </td>

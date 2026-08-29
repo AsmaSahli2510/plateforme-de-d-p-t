@@ -134,7 +134,7 @@ const CartPage = () => {
     (sum, item) => sum + item.price * item.quantity,
     0
   );
-  const shipping = subtotal > 50 ? 0 : 5.99;
+  const shipping = 8; // Flat delivery fee (cash on delivery)
   const tax = subtotal * 0.19;
   const total = (subtotal + shipping + tax).toFixed(2);
 
@@ -323,10 +323,10 @@ const CartPage = () => {
 
                         <div className="mt-auto pt-2 flex items-end justify-between">
                           <div className="text-base font-bold text-gray-800">
-                            ${item.price.toFixed(2)}
+                            {item.price.toFixed(2)} TND
                             {item.promotion && (
                               <span className="text-xs text-gray-500 line-through ml-2">
-                                ${item.promotion.oldPrice.toFixed(2)}
+                                {item.promotion.oldPrice.toFixed(2)} TND
                               </span>
                             )}
                           </div>
@@ -389,7 +389,7 @@ const CartPage = () => {
                         {t("cart.product.itemTotal")}
                       </span>
                       <span className="font-medium">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        {(item.price * item.quantity).toFixed(2)} TND
                       </span>
                     </div>
                   </motion.div>
@@ -409,31 +409,25 @@ const CartPage = () => {
                     <span className="text-gray-600">
                       {t("cart.orderSummary.subtotal")}
                     </span>
-                    <span className="font-medium">${subtotal.toFixed(2)}</span>
+                    <span className="font-medium">{subtotal.toFixed(2)} TND</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">
                       {t("cart.orderSummary.shipping")}
                     </span>
                     <span className="font-medium">
-                      {shipping === 0 ? (
-                        <span className="text-green-600">
-                          {t("cart.orderSummary.freeShipping")}
-                        </span>
-                      ) : (
-                        `$${shipping.toFixed(2)}`
-                      )}
+                      {shipping.toFixed(2)} TND
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">
                       {t("cart.orderSummary.tax")}
                     </span>
-                    <span className="font-medium">${tax.toFixed(2)}</span>
+                    <span className="font-medium">{tax.toFixed(2)} TND</span>
                   </div>
                   <div className="border-t border-gray-100 pt-4 flex justify-between text-lg font-bold">
                     <span>{t("cart.orderSummary.total")}</span>
-                    <span className="text-purple-600">${total}</span>
+                    <span className="text-purple-600">{total} TND</span>
                   </div>
                 </div>
 

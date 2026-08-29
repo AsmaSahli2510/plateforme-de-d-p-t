@@ -127,16 +127,16 @@ const ProductDetailsTab = ({
                     {hasActivePromotion ? (
                       <>
                         <div className="flex items-baseline space-x-3">
-                          <p className="font-bold text-3xl text-indigo-600">${newPrice}</p>
-                          <p className="font-medium text-lg text-gray-400 line-through">${oldPrice}</p>
+                          <p className="font-bold text-3xl text-indigo-600">{newPrice} TND</p>
+                          <p className="font-medium text-lg text-gray-400 line-through">{oldPrice} TND</p>
 
                         </div>
                         <p className="text-sm text-gray-500">
-                          You save <span className="font-medium text-red-600">${(oldPrice - newPrice).toFixed(2)}</span>
+                          You save <span className="font-medium text-red-600">{(oldPrice - newPrice).toFixed(2)} TND</span>
                         </p>
                       </>
                     ) : (
-                      <p className="font-bold text-3xl text-indigo-600">${price}</p>
+                      <p className="font-bold text-3xl text-indigo-600">{price} TND</p>
                     )}
                   </div>
                 </div>

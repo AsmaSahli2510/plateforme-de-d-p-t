@@ -451,10 +451,10 @@ const ProductCard = ({ product, sellerOffer }) => {
 
         <div className="flex items-center justify-between mt-auto">
           <div className="flex items-baseline gap-1.5">
-            <div className="text-base font-bold text-gray-900">${newPrice}</div>
+            <div className="text-base font-bold text-gray-900">{newPrice} TND</div>
             {hasActivePromotion && (
               <div className="text-xs text-gray-500 line-through">
-                ${oldPrice}
+                {oldPrice} TND
               </div>
             )}
           </div>

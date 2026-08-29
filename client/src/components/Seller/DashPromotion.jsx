@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
 import axios from 'axios';
 import {
   FiUpload,
-  FiCopy,
   FiSearch,
   FiCheck,
   FiX,
@@ -12,7 +11,6 @@ import {
   FiGift,
 } from 'react-icons/fi';
 import debounce from 'lodash.debounce';
-import ReusePromotionModal from './ReusePromotionModal';
 
 const API_BASE_URL = 'http://localhost:8000/api/promotions';
 
@@ -42,7 +40,6 @@ const DashPromotion = () => {
   const [submitting, setSubmitting] = useState(false);
 
   // Reuse promotions modal
-  const [showReuseModal, setShowReuseModal] = useState(false);
 
   // Debounced search function
   const debouncedSearch = useCallback(
@@ -186,19 +183,6 @@ const DashPromotion = () => {
     setSuccess(null);
   };
 
-  // Handle reuse promotion
-  const handleReusePromotion = (promotion) => {
-    setPromotionName(promotion.name);
-    setDiscountRate(promotion.discountRate);
-    setStartDate(new Date(promotion.startDate));
-    setEndDate(new Date(promotion.endDate));
-    setSelectedProducts(promotion.applicableProducts.map((p) => p._id));
-    setImagePreview(promotion.image.url);
-    // Note: Cannot reuse image file; user must upload a new one
-    setImageFile(null);
-    setShowReuseModal(false);
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
@@ -278,13 +262,7 @@ const DashPromotion = () => {
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setShowReuseModal(true)}
-                className="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-5 py-3 rounded-xl transition-all border border-white/20 backdrop-blur-sm hover:shadow-md"
-              >
-                <FiCopy className="text-lg" />
-                <span className="font-medium">Reuse Template</span>
-              </button>
+
             </div>
           </div>
 
@@ -564,11 +542,11 @@ const DashPromotion = () => {
                                 </span>
                               </div>
                               <div className="col-span-2 flex items-center text-sm font-medium text-gray-900">
-                                ${sellerInfo?.price?.toFixed(2) || 'N/A'}
+                                {sellerInfo?.price?.toFixed(2) || 'N/A'} TND
                               </div>
                               <div className="col-span-2 flex items-center text-sm font-medium text-purple-600">
-                                -$
-                                {((sellerInfo?.price || 0) * discountRate / 100).toFixed(2)}
+                                -
+                                {((sellerInfo?.price || 0) * discountRate / 100).toFixed(2)} TND
                               </div>
                             </div>
                           );
@@ -621,7 +599,6 @@ const DashPromotion = () => {
                         <div className="text-sm text-purple-700 font-medium">
                           Total discount value:{' '}
                           <span className="text-lg font-bold text-purple-800">
-                            $
                             {selectedProducts
                               .reduce((sum, id) => {
                                 const product = products.find((p) => p._id === id);
@@ -635,7 +612,7 @@ const DashPromotion = () => {
                                     : 0)
                                 );
                               }, 0)
-                              .toFixed(2)}
+                              .toFixed(2)} TND
                           </span>
                         </div>
                       </div>
@@ -673,13 +650,6 @@ const DashPromotion = () => {
           </form>
         </div>
       </div>
-
-      <ReusePromotionModal
-  show={showReuseModal}
-  onClose={() => setShowReuseModal(false)}
-  onSelect={handleReusePromotion}
-  currentUser={currentUser}
-/>
     </div>
   );
 };

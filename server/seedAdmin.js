@@ -29,6 +29,7 @@ async function run() {
   if (existing) {
     existing.password = hashedPassword;
     existing.isActive = true;
+    existing.shopName = existing.shopName || "Electsy";
     existing.failedLoginAttempts = 0;
     existing.lockUntil = undefined;
     await existing.save();
@@ -40,6 +41,7 @@ async function run() {
       password: hashedPassword,
       role: "admin",
       isActive: true,
+      shopName: "Electsy",
     });
     console.log(`✅ Admin account created.`);
   }

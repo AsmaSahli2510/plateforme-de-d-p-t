@@ -776,7 +776,7 @@ const SearchPage = () => {
                                 sellerOffer.sellerId?._id ||
                                 sellerOffer.sellerId,
                               shopName:
-                                sellerOffer.shopName || "Unknown Seller",
+                                sellerOffer.shopName || "Electsy",
                             },
                             price: sellerOffer.price,
                             effectivePrice: sellerOffer.effectivePrice,

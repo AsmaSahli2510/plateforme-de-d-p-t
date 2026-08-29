@@ -5,7 +5,6 @@ import {
   FaChevronLeft,
   FaChevronRight,
   FaMapMarkerAlt,
-  FaRegCreditCard,
   FaMoneyBillWave,
 } from "react-icons/fa";
 import { IoMdCheckmarkCircleOutline } from "react-icons/io";
@@ -14,27 +13,16 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { clearCart } from "../redux/user/cartSlice";
 import { useTranslation } from "react-i18next";
-import { loadStripe } from "@stripe/stripe-js";
-import {
-  Elements,
-  CardElement,
-  useStripe,
-  useElements,
-} from "@stripe/react-stripe-js";
 
-// Initialize Stripe with publishable key
+// Flat delivery fee (cash on delivery only, no other payment method).
+const DELIVERY_FEE_TND = 8;
 
-const stripePromise = loadStripe(
-  "pk_test_51RXB8eR0JuzwW2NjHpnGlvorMUFn3PHqq57fFASeLWm7jL4oT4CdvOYRfVJdEgNNscQmkwXA0TXAAOA14ifTEfzn00FulqPdkB"
-);
 const CheckoutPage = () => {
   const { t } = useTranslation();
   const { currentUser } = useSelector((state) => state.user);
   const cartItems = useSelector((state) => state.cart?.items || []);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const stripe = useStripe();
-  const elements = useElements();
   const [loading, setLoading] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [activeStep, setActiveStep] = useState(1);
@@ -53,8 +41,6 @@ const CheckoutPage = () => {
     paymentMethod: "cod",
     agreeTerms: false,
   });
-  const [cardError, setCardError] = useState(null);
-  const [clientSecret, setClientSecret] = useState("");
 
   // Tunisian governorates
   const governorates = [
@@ -89,14 +75,8 @@ const CheckoutPage = () => {
     (sum, item) => sum + item.price * item.quantity,
     0
   );
-  const shipping =
-    formData.deliveryMethod === "pickup"
-      ? 0
-      : formData.deliveryMethod === "express"
-      ? 9.99
-      : subtotal > 50
-      ? 0
-      : 5.99;
+  // Flat delivery fee, cash on delivery only.
+  const shipping = DELIVERY_FEE_TND;
   const tax = subtotal * 0.19;
   const total = (subtotal + shipping + tax).toFixed(2);
 
@@ -119,39 +99,11 @@ const CheckoutPage = () => {
       case 3:
         return formData.deliveryMethod.trim();
       case 4:
-        return (
-          formData.paymentMethod.trim() &&
-          (formData.paymentMethod !== "stripe" || (stripe && elements))
-        );
+        return formData.agreeTerms;
       default:
         return false;
     }
   };
-
-  // Debug active step
-  useEffect(() => {
-    console.log("Active Step:", activeStep);
-  }, [activeStep]);
-
-  // Debug button disabled conditions
-  useEffect(() => {
-    if (activeStep === 4) {
-      console.log("Place Order Button Disabled Conditions:", {
-        loading,
-        agreeTerms: formData.agreeTerms,
-        isStripe: formData.paymentMethod === "stripe",
-        stripeInitialized: !!stripe,
-        clientSecretExists: !!clientSecret,
-      });
-    }
-  }, [
-    activeStep,
-    loading,
-    formData.agreeTerms,
-    formData.paymentMethod,
-    stripe,
-    clientSecret,
-  ]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -162,69 +114,12 @@ const CheckoutPage = () => {
     }
   }, [currentUser, cartItems, navigate, orderPlaced]);
 
-  // Create payment intent
-  useEffect(() => {
-    console.log("Payment Intent useEffect Conditions:", {
-      paymentMethod: formData.paymentMethod,
-      activeStep,
-      clientSecret,
-      step4Valid: validateStep(4),
-    });
-    if (
-      formData.paymentMethod === "stripe" &&
-      activeStep === 4 &&
-      !clientSecret &&
-      validateStep(4)
-    ) {
-      createPaymentIntent();
-    }
-  }, [formData.paymentMethod, activeStep, clientSecret]);
-
-  const createPaymentIntent = async () => {
-    console.log(
-      "Starting createPaymentIntent with amount:",
-      Math.round(total * 100)
-    );
-    try {
-      const response = await axios.post(
-        "http://localhost:8000/api/payments/create-payment-intent",
-        {
-          amount: Math.round(total * 100, 0),
-          currency: "usd",
-        }
-      );
-      console.log("Payment Intent API Response:", response.data);
-      if (response.data.clientSecret) {
-        setClientSecret(response.data.clientSecret);
-        console.log("clientSecret set to:", response.data.clientSecret);
-      } else {
-        console.error("No clientSecret in response:", response.data);
-        toast.error("Failed to initialize payment: No clientSecret returned");
-      }
-    } catch (error) {
-      console.error(
-        "Error creating payment intent:",
-        error.message,
-        error.response?.data
-      );
-      toast.error(
-        error.response?.data?.message ||
-          t("checkout.errors.paymentIntentError") ||
-          "Failed to initialize payment"
-      );
-    }
-  };
-
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
-    console.log("Input Change:", { name, value, checked });
     setFormData({
       ...formData,
       [name]: type === "checkbox" ? checked : value,
     });
-    if (name === "paymentMethod" && value !== "stripe") {
-      setClientSecret("");
-    }
   };
 
   const handleNextStep = () => {
@@ -236,7 +131,6 @@ const CheckoutPage = () => {
   const handlePrevStep = () => {
     if (activeStep > 1) {
       setActiveStep(activeStep - 1);
-      setClientSecret("");
     }
   };
 
@@ -248,58 +142,6 @@ const CheckoutPage = () => {
 
     setLoading(true);
     try {
-      let paymentResult = null;
-
-      if (formData.paymentMethod === "stripe") {
-        if (!stripe || !elements || !clientSecret) {
-          toast.error(t("checkout.errors.stripeNotLoaded"));
-          setLoading(false);
-          return;
-        }
-
-        const { error, paymentIntent } = await stripe.confirmCardPayment(
-          clientSecret,
-          {
-            payment_method: {
-              card: elements.getElement(CardElement),
-              billing_details: {
-                name: `${formData.firstName} ${formData.lastName}`,
-                email: formData.email,
-                phone: formData.phone,
-                address: {
-                  line1: formData.street,
-                  line2: formData.apartment || "",
-                  city: formData.city,
-                  postal_code: formData.postalCode || "",
-                  state: formData.governorate,
-                  country: "TN",
-                },
-              },
-            },
-          }
-        );
-
-        if (error) {
-          setCardError(error.message);
-          toast.error(error.message);
-          setLoading(false);
-          return;
-        }
-
-        if (paymentIntent.status === "succeeded") {
-          paymentResult = {
-            id: paymentIntent.id,
-            status: paymentIntent.status,
-            amount: paymentIntent.amount / 100,
-            currency: paymentIntent.currency,
-          };
-        } else {
-          toast.error(t("checkout.errors.paymentFailed"));
-          setLoading(false);
-          return;
-        }
-      }
-
       const orderData = {
         userId: currentUser.id,
         items: cartItems.map((item) => ({
@@ -324,12 +166,11 @@ const CheckoutPage = () => {
           },
         },
         deliveryMethod: formData.deliveryMethod,
-        paymentMethod: formData.paymentMethod,
+        paymentMethod: "cod",
         subtotal,
         shipping,
         tax,
         total,
-        paymentResult,
       };
 
       console.log("Submitting Order Data:", orderData); // Debug log
@@ -362,22 +203,6 @@ const CheckoutPage = () => {
       );
       setLoading(false);
     }
-  };
-
-  const cardElementOptions = {
-    style: {
-      base: {
-        fontSize: "16px",
-        color: "#424770",
-        "::placeholder": {
-          color: "#aab7c4",
-        },
-      },
-      invalid: {
-        color: "#9e2146",
-      },
-    },
-    hidePostalCode: true,
   };
 
   return (
@@ -638,13 +463,13 @@ const CheckoutPage = () => {
                 </h2>
 
                 <div className="space-y-4">
-                  <label className="flex items-start p-4 border border-gray-200 rounded-lg cursor-pointer hover:border-purple-500 has-[:checked]:border-purple-500 has-[:checked]:bg-purple-50">
+                  <label className="flex items-start p-4 border border-purple-500 bg-purple-50 rounded-lg">
                     <input
                       type="radio"
                       name="deliveryMethod"
                       value="standard"
-                      checked={formData.deliveryMethod === "standard"}
-                      onChange={handleInputChange}
+                      checked
+                      readOnly
                       className="mt-0.5 mr-3 text-purple-600 focus:ring-purple-500"
                     />
                     <div className="flex-1">
@@ -653,35 +478,11 @@ const CheckoutPage = () => {
                           {t("checkout.deliveryMethod.standard")}
                         </span>
                         <span className="font-bold">
-                          {subtotal > 50
-                            ? t("checkout.orderSummary.free")
-                            : "$5.99"}
+                          {DELIVERY_FEE_TND} TND
                         </span>
                       </div>
                       <p className="text-sm text-gray-500 mt-1">
                         {t("checkout.deliveryMethod.standardDescription")}
-                      </p>
-                    </div>
-                  </label>
-
-                  <label className="flex items-start p-4 border border-gray-200 rounded-lg cursor-pointer hover:border-purple-500 has-[:checked]:border-purple-500 has-[:checked]:bg-purple-50">
-                    <input
-                      type="radio"
-                      name="deliveryMethod"
-                      value="express"
-                      checked={formData.deliveryMethod === "express"}
-                      onChange={handleInputChange}
-                      className="mt-0.5 mr-3 text-purple-600 focus:ring-purple-500"
-                    />
-                    <div className="flex-1">
-                      <div className="flex justify-between">
-                        <span className="font-medium">
-                          {t("checkout.deliveryMethod.express")}
-                        </span>
-                        <span className="font-bold">$9.99</span>
-                      </div>
-                      <p className="text-sm text-gray-500 mt-1">
-                        {t("checkout.deliveryMethod.expressDescription")}
                       </p>
                     </div>
                   </label>
@@ -699,13 +500,13 @@ const CheckoutPage = () => {
                 </h2>
 
                 <div className="space-y-4">
-                  <label className="flex items-start p-4 border border-gray-200 rounded-lg cursor-pointer hover:border-purple-500 has-[:checked]:border-purple-500 has-[:checked]:bg-purple-50">
+                  <label className="flex items-start p-4 border border-purple-500 bg-purple-50 rounded-lg">
                     <input
                       type="radio"
                       name="paymentMethod"
                       value="cod"
-                      checked={formData.paymentMethod === "cod"}
-                      onChange={handleInputChange}
+                      checked
+                      readOnly
                       className="mt-0.5 mr-3 text-purple-600 focus:ring-purple-500"
                     />
                     <div className="flex-1">
@@ -718,53 +519,6 @@ const CheckoutPage = () => {
                       <p className="text-sm text-gray-500 mt-1 ml-8">
                         {t("checkout.paymentMethod.codDescription")}
                       </p>
-                    </div>
-                  </label>
-
-                  <label className="flex items-start p-4 border border-gray-200 rounded-lg cursor-pointer hover:border-purple-500 has-[:checked]:border-purple-500 has-[:checked]:bg-purple-50">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="stripe"
-                      checked={formData.paymentMethod === "stripe"}
-                      onChange={handleInputChange}
-                      className="mt-0.5 mr-3 text-purple-600 focus:ring-purple-500"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3">
-                        <FaRegCreditCard className="text-blue-600 text-xl" />
-                        <span className="font-medium">
-                          {t("checkout.paymentMethod.stripe")}
-                        </span>
-                      </div>
-                      <p className="text-sm text-gray-500 mt-1 ml-8">
-                        {t("checkout.paymentMethod.stripeDescription")}
-                      </p>
-                      {formData.paymentMethod === "stripe" && (
-                        <div className="mt-4 ml-8">
-                          <CardElement
-                            options={cardElementOptions}
-                            onChange={(event) => {
-                              setCardError(
-                                event.error ? event.error.message : null
-                              );
-                            }}
-                          />
-                          {cardError && (
-                            <p className="text-red-500 text-sm mt-2">
-                              {cardError}
-                            </p>
-                          )}
-                          {!clientSecret &&
-                            formData.paymentMethod === "stripe" && (
-                              <p className="text-yellow-600 text-sm mt-2">
-                                {t(
-                                  "checkout.paymentMethod.initializingPayment"
-                                )}
-                              </p>
-                            )}
-                        </div>
-                      )}
                     </div>
                   </label>
 
@@ -823,12 +577,7 @@ const CheckoutPage = () => {
               ) : (
                 <button
                   onClick={handleSubmitOrder}
-                  disabled={
-                    loading ||
-                    !formData.agreeTerms ||
-                    (formData.paymentMethod === "stripe" &&
-                      (!stripe || !clientSecret))
-                  }
+                  disabled={loading || !formData.agreeTerms}
                   className="btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
                   {loading ? (
                     <span className="loading loading-spinner"></span>
@@ -870,7 +619,7 @@ const CheckoutPage = () => {
                         {t("checkout.orderSummary.quantity")}: {item.quantity}
                       </p>
                       <p className="text-sm font-bold mt-1">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        {(item.price * item.quantity).toFixed(2)} TND
                       </p>
                     </div>
                   </div>
@@ -882,7 +631,7 @@ const CheckoutPage = () => {
                   <span className="text-gray-600">
                     {t("checkout.orderSummary.subtotal")}
                   </span>
-                  <span className="font-medium">${subtotal.toFixed(2)}</span>
+                  <span className="font-medium">{subtotal.toFixed(2)} TND</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">
@@ -894,7 +643,7 @@ const CheckoutPage = () => {
                         {t("checkout.orderSummary.free")}
                       </span>
                     ) : (
-                      `$${shipping.toFixed(2)}`
+                      `${shipping.toFixed(2)} TND`
                     )}
                   </span>
                 </div>
@@ -902,11 +651,11 @@ const CheckoutPage = () => {
                   <span className="text-gray-600">
                     {t("checkout.orderSummary.tax")}
                   </span>
-                  <span className="font-medium">${tax.toFixed(2)}</span>
+                  <span className="font-medium">{tax.toFixed(2)} TND</span>
                 </div>
                 <div className="flex justify-between text-lg font-bold border-t border-gray-100 pt-3">
                   <span>{t("checkout.orderSummary.total")}</span>
-                  <span className="text-purple-600">${total}</span>
+                  <span className="text-purple-600">{total} TND</span>
                 </div>
               </div>
             </div>
@@ -917,10 +666,4 @@ const CheckoutPage = () => {
   );
 };
 
-const CheckoutWithStripe = () => (
-  <Elements stripe={stripePromise}>
-    <CheckoutPage />
-  </Elements>
-);
-
-export default CheckoutWithStripe;
+export default CheckoutPage;

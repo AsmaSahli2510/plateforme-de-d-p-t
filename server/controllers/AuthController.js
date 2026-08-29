@@ -59,6 +59,7 @@ module.exports = {
         role: "buyer", // Explicitly set to buyer
         address,
         phoneNumber,
+        isActive: true, // Buyers are active immediately (no approval step needed)
       });
 
       await newBuyer.save();

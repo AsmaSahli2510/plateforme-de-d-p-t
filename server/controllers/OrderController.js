@@ -4,7 +4,6 @@ const Product = require("../models/Product");
 const Cart = require("../models/Cart");
 const { User } = require("../models/User");
 const { sendOrderConfirmationEmail } = require("../services/emailService");
-const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 
 // Create a new order
 const createOrder = async (req, res) => {
@@ -25,17 +24,6 @@ const createOrder = async (req, res) => {
     // Validate input
     if (!userId || !items || !items.length || !shippingInfo || !paymentMethod) {
       return res.status(400).json({ message: "Missing required fields" });
-    }
-
-    if (
-      paymentMethod === "stripe" &&
-      (!paymentResult ||
-        !paymentResult.id ||
-        paymentResult.status !== "succeeded")
-    ) {
-      return res
-        .status(400)
-        .json({ message: "Valid Stripe payment result required" });
     }
 
     // Validate product availability and stock
@@ -90,10 +78,8 @@ const createOrder = async (req, res) => {
 
     sellerMap.forEach((suborder) => suborders.push(suborder));
 
-    // Set payment status based on payment method
-    let paymentStatus = paymentMethod === "stripe" ? "paid" : "pending";
-    let stripePaymentIntentId =
-      paymentMethod === "stripe" ? paymentResult.id : null;
+    // All orders are cash-on-delivery; payment is collected on delivery.
+    const paymentStatus = "pending";
 
     // Create the order
     const order = new Order({
@@ -102,13 +88,12 @@ const createOrder = async (req, res) => {
       suborders,
       shippingInfo,
       deliveryMethod,
-      paymentMethod,
+      paymentMethod: "cod",
       subtotal,
       shipping,
       tax,
       total,
       paymentStatus,
-      stripePaymentIntentId,
     });
 
     // Save the order
@@ -177,7 +162,6 @@ const createOrder = async (req, res) => {
     res.status(201).json({
       message: "Order created successfully",
       order: populatedOrder,
-      paymentIntentId: stripePaymentIntentId,
     });
   } catch (error) {
     console.error("Error creating order:", error);
@@ -398,7 +382,8 @@ const updateOrderStatus = async (req, res) => {
 
     if (order.suborders.length === 1) {
       order.status = status;
-      if (status === "delivered" && order.paymentMethod !== "stripe") {
+      if (status === "delivered") {
+        // Cash-on-delivery orders are marked paid once delivered.
         order.paymentStatus = "paid";
       }
     } else {
@@ -417,9 +402,8 @@ const updateOrderStatus = async (req, res) => {
         order.status = "processing";
       } else if (allDelivered) {
         order.status = "delivered";
-        if (order.paymentMethod !== "stripe") {
-          order.paymentStatus = "paid";
-        }
+        // Cash-on-delivery orders are marked paid once delivered.
+        order.paymentStatus = "paid";
       } else if (allCancelled) {
         order.status = "cancelled";
       } else if (
@@ -555,21 +539,6 @@ const deleteOrder = async (req, res) => {
       if (!updateResult) {
         return res.status(500).json({
           message: `Failed to restore stock for product ID ${item.productId}`,
-        });
-      }
-    }
-
-    // If the order was paid via Stripe, issue a refund
-    if (order.paymentMethod === "stripe" && order.stripePaymentIntentId) {
-      try {
-        await stripe.refunds.create({
-          payment_intent: order.stripePaymentIntentId,
-        });
-      } catch (stripeError) {
-        console.error("Error processing Stripe refund:", stripeError);
-        return res.status(500).json({
-          message: "Failed to process refund",
-          error: stripeError.message,
         });
       }
     }

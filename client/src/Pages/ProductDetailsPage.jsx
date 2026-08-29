@@ -508,16 +508,16 @@ const ProductDetailsPage = () => {
               <div className="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
                 <div className="flex items-end">
                   <span className="text-3xl font-bold text-gray-900">
-                    ${currentPrice}
+                    {currentPrice} TND
                   </span>
                   {hasDiscount && (
                     <div className="ml-3">
                       <span className="text-sm text-gray-500 line-through">
-                        ${originalPrice}
+                        {originalPrice} TND
                       </span>
                       <span className="ml-2 text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">
-                        {t("product.save")} $
-                        {(originalPrice - currentPrice).toFixed(2)} (
+                        {t("product.save")}{" "}
+                        {(originalPrice - currentPrice).toFixed(2)} TND (
                         {discountRate}% {t("product.off")})
                       </span>
                     </div>
